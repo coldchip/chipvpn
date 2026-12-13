@@ -295,7 +295,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		}
 
 		/* lookup peer by the packet destination address (authentication) */
-		chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_ip(&vpn->device, &dst);
+		chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_address(&vpn->device, &dst);
 		if(!peer || !SESSION_ACTIVE(&peer->keyring.curr)) {
 			continue;
 		}
