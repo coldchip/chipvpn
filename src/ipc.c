@@ -69,12 +69,13 @@ static void chipvpn_ipc_disconnect(chipvpn_ipc_t *ipc) {
 		close(ipc->fd);
 	}
 
-	ipc->fd    = -1;
-	ipc->state = CHIPVPN_IPC_DISCONNECTED;
-	ipc->tx.r  = 0;
-	ipc->tx.w  = 0;
-	ipc->rx.r  = 0;
-	ipc->rx.w  = 0;
+	ipc->fd        = -1;
+	ipc->last_ping = 0ULL;
+	ipc->state     = CHIPVPN_IPC_DISCONNECTED;
+	ipc->tx.r      = 0;
+	ipc->tx.w      = 0;
+	ipc->rx.r      = 0;
+	ipc->rx.w      = 0;
 }
 
 static void chipvpn_ipc_connect(chipvpn_ipc_t *ipc) {
@@ -117,7 +118,8 @@ static void chipvpn_ipc_connect(chipvpn_ipc_t *ipc) {
 
 bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr) {
 	memset(ipc, 0, sizeof(*ipc));
-	ipc->fd = -1;
+	ipc->fd        = -1;
+	ipc->last_pong = chipvpn_get_tick();
 
 	/* no endpoint, ipc stays idle and never connects */
 	if(!addr) {
@@ -156,35 +158,49 @@ bool chipvpn_ipc_printf(chipvpn_ipc_t *ipc, const char *format, ...) {
 }
 
 bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
-	size_t used = chipvpn_ipc_buf_used(&ipc->rx);
-	size_t len  = 0;
+	while(true) {
+		size_t used = chipvpn_ipc_buf_used(&ipc->rx);
+		size_t len  = 0;
 
-	/* find the end of the first line */
-	while(len < used && ipc->rx.data[(ipc->rx.r + len) & CHIPVPN_IPC_BUFFER_MASK] != '\n') {
-		len++;
-	}
-
-	if(len == used) {
-		/* a full buffer without '\n' can never become a line */
-		if(used == sizeof(ipc->rx.data)) {
-			chipvpn_ipc_disconnect(ipc);
+		/* find the end of the first line */
+		while(len < used && ipc->rx.data[(ipc->rx.r + len) & CHIPVPN_IPC_BUFFER_MASK] != '\n') {
+			len++;
 		}
-		return false;
-	}
 
-	/* never hand out a truncated line */
-	if(len >= size) {
-		chipvpn_ipc_disconnect(ipc);
-		return false;
-	}
+		if(len == used) {
+			/* a full buffer without '\n' can never become a line */
+			if(used == sizeof(ipc->rx.data)) {
+				chipvpn_ipc_disconnect(ipc);
+			}
+			return false;
+		}
 
-	for(size_t i = 0; i < len; i++) {
-		line[i] = ipc->rx.data[(ipc->rx.r + i) & CHIPVPN_IPC_BUFFER_MASK];
-	}
+		/* never hand out a truncated line */
+		if(len >= size) {
+			chipvpn_ipc_disconnect(ipc);
+			return false;
+		}
 
-	line[len]  = '\0';
-	ipc->rx.r += len + 1;
-	return true;
+		for(size_t i = 0; i < len; i++) {
+			line[i] = ipc->rx.data[(ipc->rx.r + i) & CHIPVPN_IPC_BUFFER_MASK];
+		}
+
+		ipc->rx.r += len + 1;
+
+		if(len > 0 && line[len - 1] == '\r') {
+			len--;
+		}
+
+		line[len]      = '\0';
+		ipc->last_pong = chipvpn_get_tick();
+
+		/* consume heartbeat replies internally and check for the next line */
+		if(strcmp(line, "pong") == 0) {
+			continue;
+		}
+
+		return true;
+	}
 }
 
 bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chipvpn_address_t *address, chipvpn_packet_auth_t *packet) {
@@ -197,6 +213,13 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 	b64_encode((const uint8_t *)&replay, sizeof(replay), (uint8_t *)replay_b64);
 
 	return chipvpn_ipc_printf(ipc, "AUTH %s %s", static_public_b64, replay_b64);
+}
+
+void chipvpn_ipc_service(chipvpn_ipc_t *ipc) {
+	uint64_t now = chipvpn_get_tick();
+	if(GTEQ(now, ipc->last_ping + CHIPVPN_IPC_PING_MS) && chipvpn_ipc_printf(ipc, "PING")) {
+		ipc->last_ping = now;
+	}
 }
 
 void chipvpn_ipc_preselect(chipvpn_ipc_t *ipc, fd_set *rdset, fd_set *wdset, int *max) {

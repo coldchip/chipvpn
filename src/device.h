@@ -30,31 +30,6 @@ extern "C"
 #define TUNSETPERSIST _IOW('T', 203, int)
 #endif
 
-/* ipc timer */
-#define IPC_PING_INTERVAL 5000ULL
-#define IPC_PING_TIMEOUT  120000ULL
-
-/* ipc timer logic */
-#define IPC_EXPIRED(device) GTEQ(chipvpn_get_tick(), (device)->last_pong + IPC_PING_TIMEOUT)
-
-/* device dashboard */
-#define CHIPVPN_DASHBOARD_TOP_PEERS 5
-#define CHIPVPN_DASHBOARD_SIZE      2048
-
-#define DASHBOARD_STR_(x) #x
-#define DASHBOARD_STR(x)  DASHBOARD_STR_(x)
-
-#define DASHBOARD_RULE "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-#define DASHBOARD_DIM  "\x1b[0;90m"
-#define DASHBOARD_BOLD "\x1b[0;1m"
-#define DASHBOARD_EOL  "\x1b[0m\x1b[K\n"
-
-enum {
-	DASHBOARD_OFFLINE,
-	DASHBOARD_HANDSHAKING,
-	DASHBOARD_ONLINE
-};
-
 typedef struct chipvpn_device {
 	chipvpn_list_node_t node;
 	int fd;
@@ -74,8 +49,7 @@ typedef struct chipvpn_device {
 
 	chipvpn_ratelimit_t ratelimit;
 
-	uint64_t last_ping;
-	uint64_t last_pong;
+	uint64_t last_service;
 
 	char *postup;
 	char *postdown;

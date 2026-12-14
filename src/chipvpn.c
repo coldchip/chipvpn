@@ -359,6 +359,8 @@ void chipvpn_service(chipvpn_t *vpn) {
 	chipvpn_update_tick();
 	/* chipvpn ipc service */
 	chipvpn_service_ipc(vpn);
+	/* chipvpn ipc service */
+	chipvpn_ipc_service(&vpn->ipc);
 	/* peer lifecycle service */
 	chipvpn_device_service(&vpn->device, &vpn->udp, &vpn->ipc);
 	/* chipvpn udp service */

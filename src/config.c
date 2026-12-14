@@ -103,11 +103,6 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			continue;
 		}
 
-		if(strcmp(key, "pong") == 0) {
-			vpn->device.last_pong = chipvpn_get_tick();
-			continue;
-		}
-
 		if(section == COMMAND_DEVICE_SECTION) {
 			if(strcmp(key, "cpu") == 0) {
 				int cpu;

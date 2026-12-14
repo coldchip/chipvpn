@@ -189,7 +189,7 @@ static inline bool chipvpn_udp_raw_write(chipvpn_udp_t *udp, chipvpn_queue_entry
 void chipvpn_udp_preselect(chipvpn_udp_t *udp, fd_set *rdset, fd_set *wdset, int *max) {
 	if(chipvpn_queue_push_acquire(&udp->rx_queue)) FD_SET(udp->fd, rdset); else FD_CLR(udp->fd, rdset);
 	if(chipvpn_queue_pop_acquire(&udp->tx_queue))  FD_SET(udp->fd, wdset); else FD_CLR(udp->fd, wdset);
-	
+
 	*max = MAX(*max, udp->fd);
 }
 
