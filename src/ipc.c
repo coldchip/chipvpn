@@ -70,7 +70,6 @@ static void chipvpn_ipc_disconnect(chipvpn_ipc_t *ipc) {
 	}
 
 	ipc->fd        = -1;
-	ipc->last_ping = 0ULL;
 	ipc->state     = CHIPVPN_IPC_DISCONNECTED;
 	ipc->tx.r      = 0;
 	ipc->tx.w      = 0;
@@ -118,8 +117,7 @@ static void chipvpn_ipc_connect(chipvpn_ipc_t *ipc) {
 
 bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr) {
 	memset(ipc, 0, sizeof(*ipc));
-	ipc->fd        = -1;
-	ipc->last_pong = chipvpn_get_tick();
+	ipc->fd = -1;
 
 	/* no endpoint, ipc stays idle and never connects */
 	if(!addr) {
@@ -192,7 +190,7 @@ bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
 		}
 
 		line[len]      = '\0';
-		ipc->last_pong = chipvpn_get_tick();
+		ipc->last_ping = chipvpn_get_tick();
 
 		/* consume heartbeat replies internally and check for the next line */
 		if(strcmp(line, "pong") == 0) {
@@ -213,17 +211,6 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 	b64_encode((const uint8_t *)&replay, sizeof(replay), (uint8_t *)replay_b64);
 
 	return chipvpn_ipc_printf(ipc, "AUTH %s %s", static_public_b64, replay_b64);
-}
-
-void chipvpn_ipc_service(chipvpn_ipc_t *ipc) {
-	uint64_t now = chipvpn_get_tick();
-	if(
-		GTEQ(now, ipc->last_pong + CHIPVPN_IPC_PING_MS) &&
-		GTEQ(now, ipc->last_ping + CHIPVPN_IPC_PING_MS) &&
-		chipvpn_ipc_printf(ipc, "PING")
-	) {
-		ipc->last_ping = now;
-	}
 }
 
 void chipvpn_ipc_preselect(chipvpn_ipc_t *ipc, fd_set *rdset, fd_set *wdset, int *max) {
