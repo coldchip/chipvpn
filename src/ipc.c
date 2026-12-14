@@ -129,7 +129,8 @@ bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr) {
 		return false;
 	}
 
-	ipc->addr = *addr;
+	ipc->addr      = *addr;
+	ipc->last_ping = chipvpn_get_tick();
 
 	return true;
 }
@@ -193,7 +194,7 @@ bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
 		ipc->last_ping = chipvpn_get_tick();
 
 		/* consume heartbeat replies internally and check for the next line */
-		if(strcmp(line, "pong") == 0) {
+		if(strcmp(line, "ping") == 0) {
 			continue;
 		}
 
