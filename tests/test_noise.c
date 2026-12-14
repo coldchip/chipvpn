@@ -450,7 +450,7 @@ static void test_device_index_generation_and_lookups(void) {
 
 	chipvpn_address_t vip = {0};
 	TEST_ASSERT(chipvpn_address_set_ip(&vip, "10.99.0.2"));
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_ip(&fx.s_dev, &vip) == fx.p_on_s);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &vip) == fx.p_on_s);
 
 	fixture_cleanup(&fx);
 }

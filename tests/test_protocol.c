@@ -469,10 +469,14 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	ipc_pump(&server.vpn.ipc);
 
 	char ipc_msg[1024] = {0};
-	TEST_ASSERT(read(ctl, ipc_msg, sizeof(ipc_msg) - 1) > 0);
+	TEST_ASSERT(read(ctl, ipc_msg, sizeof(ipc_msg) - 1) > 0);\
+
+	const char *auth_line = strstr(ipc_msg, "AUTH ");
+	TEST_ASSERT(auth_line != NULL);
 
 	char got_pub[128] = {0}, got_replay[512] = {0};
-	TEST_ASSERT(sscanf(ipc_msg, "AUTH %127s %511s", got_pub, got_replay) == 2);
+	TEST_ASSERT(sscanf(auth_line, "AUTH %127s %511s", got_pub, got_replay) == 2);
+
 	TEST_ASSERT(strcmp(got_pub, c_pub_b64) == 0);
 
 	/* Auth controller provisions peer + replays AUTH via IPC rx_queue */
