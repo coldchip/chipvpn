@@ -45,9 +45,11 @@ bool chipvpn_device_init(chipvpn_device_t *device) {
 		return false;
 	}
 
-	device->fd       = fd;
-	device->postup   = NULL;
-	device->postdown = NULL;
+	device->fd        = fd;
+	device->last_ping = 0ULL;
+	device->last_pong = 0ULL;
+	device->postup    = NULL;
+	device->postdown  = NULL;
 	chipvpn_list_clear(&device->peers);
 
 	if(!chipvpn_queue_init(&device->tx_queue, 4)) {
@@ -268,31 +270,34 @@ static void chipvpn_device_dashboard_render(chipvpn_device_t *device) {
 	chipvpn_log_status("%s", dashboard_buffer);
 }
 
-void chipvpn_device_service_peer(chipvpn_device_t *device, chipvpn_udp_t *udp) {
+void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
 	static uint64_t last_service = 0ULL;
 
 	uint64_t now = chipvpn_get_tick();
 
-	if(!GTEQ(now, last_service + 500ULL)) {
-		return;
-	}
+	if(GTEQ(now, last_service + 500ULL)) {
+		last_service = now;
 
-	last_service = now;
+		chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers);
 
-	chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers);
+		while(p != chipvpn_list_end(&device->peers)) {
+			chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
+			p = chipvpn_list_next(p);
 
-	while(p != chipvpn_list_end(&device->peers)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
-		p = chipvpn_list_next(p);
+			if((peer->type == PEER_EPHEMERAL && IPC_EXPIRED(device)) || !chipvpn_peer_service(peer, device, udp)) {
+				chipvpn_list_remove(&peer->node);
+				chipvpn_peer_free(peer);
+			}
+		}
 
-		if(!chipvpn_peer_service(peer, device, udp)) {
-			chipvpn_list_remove(&peer->node);
-			chipvpn_peer_free(peer);
+		if(chipvpn_log_status_enabled()) {
+			chipvpn_device_dashboard_render(device);
 		}
 	}
 
-	if(chipvpn_log_status_enabled()) {
-		chipvpn_device_dashboard_render(device);
+	if(GTEQ(now, device->last_ping + IPC_PING_INTERVAL)) {
+		device->last_ping = now;
+		chipvpn_ipc_printf(ipc, "PING");
 	}
 }
 

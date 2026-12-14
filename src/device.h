@@ -13,6 +13,7 @@ extern "C"
 #include "address.h"
 #include "list.h"
 #include "udp.h"
+#include "ipc.h"
 #include "curve25519.h"
 #include "blake2s.h"
 #include <netinet/in.h>
@@ -29,6 +30,14 @@ extern "C"
 #define TUNSETPERSIST _IOW('T', 203, int)
 #endif
 
+/* ipc timer */
+#define IPC_PING_INTERVAL 5000ULL
+#define IPC_PING_TIMEOUT  120000ULL
+
+/* ipc timer logic */
+#define IPC_EXPIRED(device) GTEQ(chipvpn_get_tick(), (device)->last_pong + IPC_PING_TIMEOUT)
+
+/* device dashboard */
 #define CHIPVPN_DASHBOARD_TOP_PEERS 5
 #define CHIPVPN_DASHBOARD_SIZE      2048
 
@@ -65,6 +74,9 @@ typedef struct chipvpn_device {
 
 	chipvpn_ratelimit_t ratelimit;
 
+	uint64_t last_ping;
+	uint64_t last_pong;
+
 	char *postup;
 	char *postdown;
 } chipvpn_device_t;
@@ -78,7 +90,7 @@ chipvpn_peer_t         *chipvpn_device_lookup_peer_by_address(chipvpn_device_t *
 chipvpn_peer_t         *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device, uint32_t session_id);
 chipvpn_peer_t         *chipvpn_device_lookup_peer_by_session(chipvpn_device_t *device, chipvpn_noise_session_t **session_out, uint32_t session_id);
 
-void                    chipvpn_device_service_peer(chipvpn_device_t *device, chipvpn_udp_t *udp);
+void                    chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
 
 bool                    chipvpn_device_set_postup(chipvpn_device_t *device, const char *command);
 bool                    chipvpn_device_set_postdown(chipvpn_device_t *device, const char *command);

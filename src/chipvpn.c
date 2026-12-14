@@ -357,10 +357,10 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 void chipvpn_service(chipvpn_t *vpn) {
 	/* update cached tick to the current time */
 	chipvpn_update_tick();
-	/* peer lifecycle service */
-	chipvpn_device_service_peer(&vpn->device, &vpn->udp);
 	/* chipvpn ipc service */
 	chipvpn_service_ipc(vpn);
+	/* peer lifecycle service */
+	chipvpn_device_service(&vpn->device, &vpn->udp, &vpn->ipc);
 	/* chipvpn udp service */
 	chipvpn_service_udp(vpn);
 	/* chipvpn device service */
