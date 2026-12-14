@@ -325,11 +325,9 @@ void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvp
 		chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
 		p = chipvpn_list_next(p);
 
-		if(peer->type == PEER_EPHEMERAL && IPC_EXPIRED(ipc)) {
-			LOG_WARN("%p says: ephemeral peer evicted, ipc heartbeat expired\n", peer);
-			chipvpn_list_remove(&peer->node);
-			chipvpn_peer_free(peer);
-		} else if(!chipvpn_peer_service(peer, device, udp)) {
+		chipvpn_peer_service(peer, device, udp);
+
+		if(PEER_EXPIRE(peer) || (peer->type == PEER_EPHEMERAL && IPC_EXPIRED(ipc))) {
 			chipvpn_list_remove(&peer->node);
 			chipvpn_peer_free(peer);
 		}

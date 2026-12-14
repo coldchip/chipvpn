@@ -508,11 +508,17 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	TEST_ASSERT(read(ctl, ok, sizeof(ok) - 1) > 0);
 	TEST_ASSERT(strcmp(ok, "OK\nOK\nOK\nOK\nOK\nOK\nOK\n") == 0);
 
-	/* pong:1 refreshes ipc.last_pong; simulate IPC expiry to verify fail-closed eviction */
-	TEST_ASSERT(write(ctl, "pong:1\n", 7) == 7);
+	/* PONG refreshes ipc.last_pong silently (no OK emitted); expiry evicts ephemeral peers */
+	server.vpn.ipc.last_pong -= CHIPVPN_IPC_TIMEOUT_MS + 1ULL;
+	TEST_ASSERT(IPC_EXPIRED(&server.vpn.ipc));
+
+	size_t tx_before = server.vpn.ipc.tx.w;
+	TEST_ASSERT(write(ctl, "pong\n", 5) == 5);
 	ipc_pump(&server.vpn.ipc);
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(!IPC_EXPIRED(&server.vpn.ipc));
+	TEST_ASSERT(server.vpn.ipc.tx.w == tx_before);
+	TEST_ASSERT(chipvpn_list_size(&server.vpn.device.peers) == 1);
 
 	server.vpn.ipc.last_pong -= CHIPVPN_IPC_TIMEOUT_MS + 1ULL;
 	server.vpn.device.last_service = 0ULL;

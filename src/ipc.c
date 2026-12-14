@@ -217,7 +217,11 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 
 void chipvpn_ipc_service(chipvpn_ipc_t *ipc) {
 	uint64_t now = chipvpn_get_tick();
-	if(GTEQ(now, ipc->last_ping + CHIPVPN_IPC_PING_MS) && chipvpn_ipc_printf(ipc, "PING")) {
+	if(
+		GTEQ(now, ipc->last_pong + CHIPVPN_IPC_PING_MS) &&
+		GTEQ(now, ipc->last_ping + CHIPVPN_IPC_PING_MS) &&
+		chipvpn_ipc_printf(ipc, "PING")
+	) {
 		ipc->last_ping = now;
 	}
 }

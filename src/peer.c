@@ -205,7 +205,7 @@ bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
 	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
 }
 
-bool chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp) {
+void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp) {
 	/* peer lifecycle service */
 	chipvpn_noise_expire_session(&peer->keyring);
 
@@ -223,14 +223,6 @@ bool chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 	if(PEER_KEEPALIVE(peer)) {
 		chipvpn_peer_send_keepalive(peer, udp);
 	}
-
-	/* remove peer if it is ephemeral and has timeout */
-	if(PEER_EXPIRE(peer)) {
-		LOG_INFO("%p says: ephemeral peer has expired\n", peer);
-		return false;
-	}
-
-	return true;
 }
 
 void chipvpn_peer_free(chipvpn_peer_t *peer) {

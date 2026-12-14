@@ -171,7 +171,7 @@ bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const ch
 bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 
-bool                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp);
+void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp);
 
 void                    chipvpn_peer_free(chipvpn_peer_t *peer);
 
