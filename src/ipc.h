@@ -21,7 +21,7 @@ extern "C"
 
 #define IPC_EXPIRED(ipc) ( \
 	(ipc)->addr.type != CHIPVPN_ADDRESS_NONE && \
-	GTEQ(chipvpn_get_tick(), (ipc)->last_ping + CHIPVPN_IPC_TIMEOUT_MS) \
+	GTEQ(chipvpn_get_tick(), (ipc)->last_reception + CHIPVPN_IPC_TIMEOUT_MS) \
 )
 
 typedef enum {
@@ -40,7 +40,7 @@ typedef struct {
 typedef struct {
 	int                 fd;
 	uint64_t            timer; /* connect deadline(the earliest next attempt) */
-	uint64_t            last_ping;
+	uint64_t            last_reception;
 	chipvpn_ipc_state_t state;
 	chipvpn_address_t   addr;  /* .type == CHIPVPN_ADDRESS_NONE means no endpoint configured */
 	chipvpn_ipc_buf_t   tx;

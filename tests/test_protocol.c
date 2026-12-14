@@ -509,19 +509,19 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	TEST_ASSERT(strcmp(ok, "OK\nOK\nOK\nOK\nOK\nOK\nOK\n") == 0);
 
 		/* a ping from the controller just before the timeout refreshes the timer and gets no reply */
-	server.vpn.ipc.last_ping -= CHIPVPN_IPC_TIMEOUT_MS - 1000ULL;
+	server.vpn.ipc.last_reception -= CHIPVPN_IPC_TIMEOUT_MS - 1000ULL;
 	server.vpn.device.last_service = 0ULL;
 
 	size_t tx_before = server.vpn.ipc.tx.w;
 	TEST_ASSERT(write(ctl, "ping\n", 5) == 5);
 	ipc_pump(&server.vpn.ipc);
 	chipvpn_service(&server.vpn);
-	TEST_ASSERT(server.vpn.ipc.last_ping == chipvpn_get_tick());
+	TEST_ASSERT(server.vpn.ipc.last_reception == chipvpn_get_tick());
 	TEST_ASSERT(server.vpn.ipc.tx.w == tx_before);
 	TEST_ASSERT(chipvpn_list_size(&server.vpn.device.peers) == 1);
 
 	/* no line for longer than the timeout evicts the ephemeral peer */
-	server.vpn.ipc.last_ping -= CHIPVPN_IPC_TIMEOUT_MS + 1ULL;
+	server.vpn.ipc.last_reception -= CHIPVPN_IPC_TIMEOUT_MS + 1ULL;
 	server.vpn.device.last_service = 0ULL;
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(chipvpn_list_empty(&server.vpn.device.peers));

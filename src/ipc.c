@@ -129,8 +129,8 @@ bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr) {
 		return false;
 	}
 
-	ipc->addr      = *addr;
-	ipc->last_ping = chipvpn_get_tick();
+	ipc->addr           = *addr;
+	ipc->last_reception = chipvpn_get_tick();
 
 	return true;
 }
@@ -147,7 +147,6 @@ bool chipvpn_ipc_printf(chipvpn_ipc_t *ipc, const char *format, ...) {
 	int n = vsnprintf(line, sizeof(line), format, args);
 	va_end(args);
 
-	/* the whole line must fit, the '\n' replaces vsnprintf's '\0' */
 	if(n < 0 || (size_t)n >= sizeof(line)) {
 		return false;
 	}
@@ -161,20 +160,17 @@ bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
 		size_t used = chipvpn_ipc_buf_used(&ipc->rx);
 		size_t len  = 0;
 
-		/* find the end of the first line */
 		while(len < used && ipc->rx.data[(ipc->rx.r + len) & CHIPVPN_IPC_BUFFER_MASK] != '\n') {
 			len++;
 		}
 
 		if(len == used) {
-			/* a full buffer without '\n' can never become a line */
 			if(used == sizeof(ipc->rx.data)) {
 				chipvpn_ipc_disconnect(ipc);
 			}
 			return false;
 		}
 
-		/* never hand out a truncated line */
 		if(len >= size) {
 			chipvpn_ipc_disconnect(ipc);
 			return false;
@@ -190,10 +186,9 @@ bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
 			len--;
 		}
 
-		line[len]      = '\0';
-		ipc->last_ping = chipvpn_get_tick();
+		line[len]           = '\0';
+		ipc->last_reception = chipvpn_get_tick();
 
-		/* consume heartbeat replies internally and check for the next line */
 		if(strcmp(line, "ping") == 0) {
 			continue;
 		}

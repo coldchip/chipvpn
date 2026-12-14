@@ -13,7 +13,7 @@ extern "C"
 #include "address.h"
 #include "list.h"
 #include "udp.h"
-#include "ipc.h"
+#include <ipc.h>
 #include "curve25519.h"
 #include "blake2s.h"
 #include <netinet/in.h>
@@ -29,6 +29,23 @@ extern "C"
 #define TUNSETIFF _IOW('T', 202, int)
 #define TUNSETPERSIST _IOW('T', 203, int)
 #endif
+
+#define CHIPVPN_DASHBOARD_TOP_PEERS 5
+#define CHIPVPN_DASHBOARD_SIZE      2048
+
+#define DASHBOARD_STR_(x) #x
+#define DASHBOARD_STR(x)  DASHBOARD_STR_(x)
+
+#define DASHBOARD_RULE "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+#define DASHBOARD_DIM  "\x1b[0;90m"
+#define DASHBOARD_BOLD "\x1b[0;1m"
+#define DASHBOARD_EOL  "\x1b[0m\x1b[K\n"
+
+enum {
+	DASHBOARD_OFFLINE,
+	DASHBOARD_HANDSHAKING,
+	DASHBOARD_ONLINE
+};
 
 typedef struct chipvpn_device {
 	chipvpn_list_node_t node;
