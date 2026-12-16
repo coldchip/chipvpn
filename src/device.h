@@ -13,7 +13,7 @@ extern "C"
 #include "address.h"
 #include "list.h"
 #include "udp.h"
-#include <ipc.h>
+#include "ipc.h"
 #include "curve25519.h"
 #include "blake2s.h"
 #include <netinet/in.h>

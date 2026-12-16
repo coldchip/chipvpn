@@ -469,7 +469,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	ipc_pump(&server.vpn.ipc);
 
 	char ipc_msg[1024] = {0};
-	TEST_ASSERT(read(ctl, ipc_msg, sizeof(ipc_msg) - 1) > 0);\
+	TEST_ASSERT(read(ctl, ipc_msg, sizeof(ipc_msg) - 1) > 0);
 
 	const char *auth_line = strstr(ipc_msg, "AUTH ");
 	TEST_ASSERT(auth_line != NULL);
