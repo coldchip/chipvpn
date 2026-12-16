@@ -1,0 +1,2 @@
+# ChipVPN
+ChipVPN is a small WireGuard compatible userspace VPN daemon written in C. It implements the actual WireGuard protocol specs and the relevant RFCs. Ordinary WireGuard clients can connect to it with no patches and no special settings. You add it as a peer the same way you'd add any other WireGuard endpoint and it behaves. 

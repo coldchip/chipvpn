@@ -1,0 +1,369 @@
+#include <stdint.h>
+#include <string.h>
+#include "test.h"
+#include "chacha20.h"
+#include "poly1305.h"
+#include "chacha20poly1305.h"
+#include "blake2s.h"
+#include "curve25519.h"
+#include "base64.h"
+#include "noise.h"
+#include "util.h"
+
+static void test_chacha20_rfc8439(void) {
+	/* RFC 8439 Section 2.4.2 */
+	static const uint8_t key[32] = {
+		0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,
+		0x08,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f,
+		0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,
+		0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f
+	};
+	static const uint8_t nonce[12] = {
+		0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x4a,
+		0x00,0x00,0x00,0x00
+	};
+	static const char plain[] =
+		"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+	static const uint8_t expected_first32[32] = {
+		0x6e,0x2e,0x35,0x9a,0x25,0x68,0xf9,0x80,
+		0x41,0xba,0x07,0x28,0xdd,0x0d,0x69,0x81,
+		0xe9,0x7e,0x7a,0xec,0x1d,0x43,0x60,0xc2,
+		0x0a,0x27,0xaf,0xcc,0xfd,0x9f,0xae,0x0b
+	};
+
+	uint8_t buf[sizeof(plain) - 1];
+	memcpy(buf, plain, sizeof(buf));
+
+	chacha20_t ctx;
+	chacha20_init(&ctx, key, nonce);
+	chacha20_set_counter(&ctx, 1);
+	chacha20_xcrypt(&ctx, buf, sizeof(buf));
+	TEST_ASSERT(memcmp(buf, expected_first32, sizeof(expected_first32)) == 0);
+
+	/* decrypt back */
+	chacha20_init(&ctx, key, nonce);
+	chacha20_set_counter(&ctx, 1);
+	chacha20_xcrypt(&ctx, buf, sizeof(buf));
+	TEST_ASSERT(memcmp(buf, plain, sizeof(buf)) == 0);
+}
+
+static void test_chacha20_streaming_chunks(void) {
+	uint8_t key[32] = {0x11, 0x22, 0x33, 0x44};
+	uint8_t nonce[12] = {0x99, 0x88, 0x77};
+	uint8_t oneshot[330];
+	uint8_t chunked[330];
+
+	for(size_t i = 0; i < sizeof(oneshot); i++) {
+		oneshot[i] = (uint8_t)(i & 0xFFU);
+		chunked[i] = (uint8_t)(i & 0xFFU);
+	}
+
+	chacha20_t ctx1, ctx2;
+	chacha20_init(&ctx1, key, nonce);
+	chacha20_xcrypt(&ctx1, oneshot, sizeof(oneshot));
+
+	/* encrypt in irregular chunk sizes crossing 64-byte block boundaries */
+	static const size_t steps[] = {1, 3, 60, 1, 63, 64, 65, 73};
+	chacha20_init(&ctx2, key, nonce);
+	size_t off = 0;
+	for(size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
+		chacha20_xcrypt(&ctx2, chunked + off, steps[i]);
+		off += steps[i];
+	}
+	TEST_ASSERT(off == sizeof(chunked));
+	TEST_ASSERT(memcmp(oneshot, chunked, sizeof(oneshot)) == 0);
+}
+
+static void test_poly1305_rfc8439(void) {
+	/* RFC 8439 Section 2.5.2 */
+	static const uint8_t key[32] = {
+		0x85,0xd6,0xbe,0x78,0x57,0x55,0x6d,0x33,
+		0x7f,0x44,0x52,0xfe,0x42,0xd5,0x06,0xa8,
+		0x01,0x03,0x80,0x8a,0xfb,0x0d,0xb2,0xfd,
+		0x4a,0xbf,0xf6,0xaf,0x41,0x49,0xf5,0x1b
+	};
+	static const char msg[] = "Cryptographic Forum Research Group";
+	static const uint8_t expected[16] = {
+		0xa8,0x06,0x1d,0xc1,0x30,0x51,0x36,0xc6,
+		0xc2,0x2b,0x8b,0xaf,0x0c,0x01,0x27,0xa9
+	};
+
+	uint8_t mac1[16], mac2[16];
+	poly1305_auth(mac1, (const unsigned char *)msg, sizeof(msg) - 1, key);
+	TEST_ASSERT(memcmp(mac1, expected, sizeof(expected)) == 0);
+
+	/* multi-part streaming update */
+	poly1305_context ctx;
+	poly1305_init(&ctx, key);
+	poly1305_update(&ctx, (const unsigned char *)msg, 5);
+	poly1305_update(&ctx, (const unsigned char *)msg + 5, 19);
+	poly1305_update(&ctx, (const unsigned char *)msg + 24, (sizeof(msg) - 1) - 24);
+	poly1305_finish(&ctx, mac2);
+	TEST_ASSERT(memcmp(mac2, expected, sizeof(expected)) == 0);
+}
+
+static void test_hchacha20_vector(void) {
+	/* draft-irtf-cfrg-xchacha Section 2.2.1 */
+	static const uint8_t key[32] = {
+		0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,
+		0x08,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f,
+		0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,
+		0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f
+	};
+	static const uint8_t nonce[16] = {
+		0x00,0x00,0x00,0x09,0x00,0x00,0x00,0x4a,
+		0x00,0x00,0x00,0x00,0x31,0x41,0x59,0x27
+	};
+	static const uint8_t expected[32] = {
+		0x82,0x41,0x3b,0x42,0x27,0xb2,0x7b,0xfe,
+		0xd3,0x0e,0x42,0x50,0x8a,0x87,0x7d,0x73,
+		0xa0,0xf9,0xe4,0xd5,0x8a,0x74,0xa8,0x53,
+		0xc1,0x2e,0xc4,0x13,0x26,0xd3,0xec,0xdc
+	};
+
+	uint8_t out[32];
+	hchacha20(out, key, nonce);
+	TEST_ASSERT(memcmp(out, expected, sizeof(expected)) == 0);
+}
+
+static void test_chacha20_poly1305_aead(void) {
+	uint8_t key[32] = {0x42, 0x90, 0xbc, 0xb1, 0x54, 0x17, 0x35, 0x31};
+	uint8_t aad[12] = {0x50, 0x51, 0x52, 0x53, 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7};
+	static const char msg[] = "WireGuard transport AEAD test payload";
+	uint8_t buf[sizeof(msg) - 1];
+	uint8_t mac[POLY1305_MAC_SIZE];
+
+	memcpy(buf, msg, sizeof(buf));
+	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_encrypt(key, buf, sizeof(buf), 77ULL, aad, sizeof(aad), mac));
+	TEST_ASSERT(memcmp(buf, msg, sizeof(buf)) != 0);
+
+	/* reject tampered tag, AAD, counter, or ciphertext */
+	mac[0] ^= 0x01;
+	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, sizeof(buf), 77ULL, aad, sizeof(aad), mac));
+	mac[0] ^= 0x01;
+
+	aad[3] ^= 0x80;
+	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, sizeof(buf), 77ULL, aad, sizeof(aad), mac));
+	aad[3] ^= 0x80;
+
+	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, sizeof(buf), 78ULL, aad, sizeof(aad), mac));
+
+	buf[5] ^= 0x40;
+	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, sizeof(buf), 77ULL, aad, sizeof(aad), mac));
+	buf[5] ^= 0x40;
+
+	/* valid decrypt */
+	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, sizeof(buf), 77ULL, aad, sizeof(aad), mac));
+	TEST_ASSERT(memcmp(buf, msg, sizeof(buf)) == 0);
+}
+
+static void test_chacha20_poly1305_empty_keepalive(void) {
+	/* WireGuard Type 4 keepalive uses 0-byte plaintext and 0-byte AAD */
+	uint8_t key[32] = {0xAA, 0xBB, 0xCC};
+	uint8_t empty[1] = {0};
+	uint8_t mac[POLY1305_MAC_SIZE];
+
+	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_encrypt(key, empty, 0, 1ULL, NULL, 0, mac));
+	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, empty, 0, 2ULL, NULL, 0, mac));
+	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_decrypt(key, empty, 0, 1ULL, NULL, 0, mac));
+}
+
+static void test_xchacha20_poly1305_vector(void) {
+	/* draft-irtf-cfrg-xchacha Appendix A.3.1 */
+	static const uint8_t key[32] = {
+		0x80,0x81,0x82,0x83,0x84,0x85,0x86,0x87,
+		0x88,0x89,0x8a,0x8b,0x8c,0x8d,0x8e,0x8f,
+		0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,
+		0x98,0x99,0x9a,0x9b,0x9c,0x9d,0x9e,0x9f
+	};
+	static const uint8_t aad[12] = {
+		0x50,0x51,0x52,0x53,0xc0,0xc1,0xc2,0xc3,0xc4,0xc5,0xc6,0xc7
+	};
+	static const uint8_t nonce[24] = {
+		0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,
+		0x48,0x49,0x4a,0x4b,0x4c,0x4d,0x4e,0x4f,
+		0x50,0x51,0x52,0x53,0x54,0x55,0x56,0x57
+	};
+	static const char plain[] =
+		"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+	static const uint8_t expected_mac[16] = {
+		0xc0,0x87,0x59,0x24,0xc1,0xc7,0x98,0x79,
+		0x47,0xde,0xaf,0xd8,0x78,0x0a,0xcf,0x49
+	};
+
+	uint8_t buf[sizeof(plain) - 1];
+	uint8_t mac[16];
+	memcpy(buf, plain, sizeof(buf));
+
+	TEST_ASSERT(chipvpn_crypto_xchacha20_poly1305_encrypt(key, buf, sizeof(buf), nonce, aad, sizeof(aad), mac));
+	TEST_ASSERT(memcmp(mac, expected_mac, sizeof(expected_mac)) == 0);
+
+	/* tamper nonce first half (hchacha20 input) and second half (counter input) */
+	uint8_t bad_nonce[24];
+	memcpy(bad_nonce, nonce, sizeof(nonce));
+	bad_nonce[0] ^= 0x01;
+	TEST_ASSERT(!chipvpn_crypto_xchacha20_poly1305_decrypt(key, buf, sizeof(buf), bad_nonce, aad, sizeof(aad), mac));
+	memcpy(bad_nonce, nonce, sizeof(nonce));
+	bad_nonce[23] ^= 0x01;
+	TEST_ASSERT(!chipvpn_crypto_xchacha20_poly1305_decrypt(key, buf, sizeof(buf), bad_nonce, aad, sizeof(aad), mac));
+
+	TEST_ASSERT(chipvpn_crypto_xchacha20_poly1305_decrypt(key, buf, sizeof(buf), nonce, aad, sizeof(aad), mac));
+	TEST_ASSERT(memcmp(buf, plain, sizeof(buf)) == 0);
+}
+
+static void test_blake2s_rfc7693(void) {
+	/* BLAKE2s-256("") */
+	static const uint8_t expected_empty[32] = {
+		0x69,0x21,0x7a,0x30,0x79,0x90,0x80,0x94,
+		0xe1,0x11,0x21,0xd0,0x42,0x35,0x4a,0x7c,
+		0x1f,0x55,0xb6,0x48,0x2c,0xa1,0xa5,0x1e,
+		0x1b,0x25,0x0d,0xfd,0x1e,0xd0,0xee,0xf9
+	};
+	/* RFC 7693 Appendix A: BLAKE2s-256("abc") */
+	static const uint8_t expected_abc[32] = {
+		0x50,0x8c,0x5e,0x8c,0x32,0x7c,0x14,0xe2,
+		0xe1,0xa7,0x2b,0xa3,0x4e,0xeb,0x45,0x2f,
+		0x37,0x45,0x8b,0x20,0x9e,0xd6,0x3a,0x29,
+		0x4d,0x99,0x9b,0x4c,0x86,0x67,0x59,0x82
+	};
+
+	uint8_t out[32];
+	TEST_ASSERT(blake2s(out, sizeof(out), NULL, 0, "", 0) == 0);
+	TEST_ASSERT(memcmp(out, expected_empty, sizeof(expected_empty)) == 0);
+
+	TEST_ASSERT(blake2s(out, sizeof(out), NULL, 0, "abc", 3) == 0);
+	TEST_ASSERT(memcmp(out, expected_abc, sizeof(expected_abc)) == 0);
+
+	/* multi-block (>128 bytes) streaming vs one-shot keyed BLAKE2s */
+	uint8_t data[200];
+	for(size_t i = 0; i < sizeof(data); i++) {
+		data[i] = (uint8_t)i;
+	}
+	uint8_t key[32] = {1, 2, 3, 4, 5};
+	uint8_t tag1[16], tag2[16];
+	blake2s_ctx ctx;
+	TEST_ASSERT(blake2s(tag1, sizeof(tag1), key, sizeof(key), data, sizeof(data)) == 0);
+	TEST_ASSERT(blake2s_init(&ctx, sizeof(tag2), key, sizeof(key)) == 0);
+	blake2s_update(&ctx, data, 17);
+	blake2s_update(&ctx, data + 17, 99);
+	blake2s_update(&ctx, data + 116, sizeof(data) - 116);
+	blake2s_final(&ctx, tag2);
+	TEST_ASSERT(memcmp(tag1, tag2, sizeof(tag1)) == 0);
+}
+
+static void test_blake2s_hmac_and_noise_kdf(void) {
+	uint8_t ck[32] = {0x07, 0x08, 0x09};
+	uint8_t in[32] = {0xAA, 0xBB, 0xCC};
+	uint8_t t1[32], t2[32], t3[32], t1_again[32];
+
+	chipvpn_noise_kdf3(t1, t2, t3, ck, in, sizeof(in));
+	chipvpn_noise_kdf1(t1_again, ck, in, sizeof(in));
+
+	/* kdf1 matches first output of kdf3; all three outputs are domain-separated */
+	TEST_ASSERT(memcmp(t1, t1_again, 32) == 0);
+	TEST_ASSERT(memcmp(t1, t2, 32) != 0);
+	TEST_ASSERT(memcmp(t2, t3, 32) != 0);
+	TEST_ASSERT(memcmp(t1, t3, 32) != 0);
+
+	/* long HMAC key (> 64 bytes) path in blake2s_hmac */
+	uint8_t long_key[100];
+	memset(long_key, 0x5A, sizeof(long_key));
+	uint8_t d1[32], d2[32];
+	blake2s_hmac(d1, long_key, sizeof(long_key), (const uint8_t *)"msg", 3);
+	blake2s_hmac(d2, long_key, sizeof(long_key), (const uint8_t *)"msg", 3);
+	TEST_ASSERT(memcmp(d1, d2, 32) == 0);
+}
+
+static void test_curve25519_rfc7748(void) {
+	/* RFC 7748 Section 6.1 */
+	static const uint8_t alice_priv[32] = {
+		0x77,0x07,0x6d,0x0a,0x73,0x18,0xa5,0x7d,
+		0x3c,0x16,0xc1,0x72,0x51,0xb2,0x66,0x45,
+		0xdf,0x4c,0x2f,0x87,0xeb,0xc0,0x99,0x2a,
+		0xb1,0x77,0xfb,0xa5,0x1d,0xb9,0x2c,0x2a
+	};
+	static const uint8_t bob_pub[32] = {
+		0xde,0x9e,0xdb,0x7d,0x7b,0x7d,0xc1,0xb4,
+		0xd3,0x5b,0x61,0xc2,0xec,0xe4,0x35,0x37,
+		0x3f,0x83,0x43,0xc8,0x5b,0x78,0x67,0x4d,
+		0xad,0xfc,0x7e,0x14,0x6f,0x88,0x2b,0x4f
+	};
+	static const uint8_t expected_shared[32] = {
+		0x4a,0x5d,0x9d,0x5b,0xa4,0xce,0x2d,0xe1,
+		0x72,0x8e,0x3b,0xf4,0x80,0x35,0x0f,0x25,
+		0xe0,0x7e,0x21,0xc9,0x47,0xd1,0x9e,0x33,
+		0x76,0xf0,0x9b,0x3c,0x1e,0x16,0x17,0x42
+	};
+
+	uint8_t shared[32];
+	TEST_ASSERT(curve25519(shared, alice_priv, bob_pub));
+	TEST_ASSERT(memcmp(shared, expected_shared, sizeof(expected_shared)) == 0);
+
+	/* Keypair clamping + DH commutativity */
+	uint8_t pub1[32], priv1[32], pub2[32], priv2[32], s1[32], s2[32];
+	TEST_ASSERT(chipvpn_noise_generate_keypair(pub1, priv1));
+	TEST_ASSERT((priv1[0] & 7U) == 0U);
+	TEST_ASSERT((priv1[31] & 128U) == 0U && (priv1[31] & 64U) == 64U);
+
+	TEST_ASSERT(chipvpn_noise_generate_keypair(pub2, priv2));
+	TEST_ASSERT(curve25519(s1, priv1, pub2));
+	TEST_ASSERT(curve25519(s2, priv2, pub1));
+	TEST_ASSERT(memcmp(s1, s2, 32) == 0);
+}
+
+static void test_base64_roundtrip(void) {
+	uint8_t raw[64];
+	uint8_t enc[128];
+	uint8_t dec[64];
+
+	for(unsigned int len = 1; len <= sizeof(raw); len++) {
+		for(unsigned int i = 0; i < len; i++) {
+			raw[i] = (uint8_t)((i * 37U + len) & 0xFFU);
+		}
+		memset(enc, 0, sizeof(enc));
+		memset(dec, 0, sizeof(dec));
+
+		unsigned int enc_len = b64_encode(raw, len, enc);
+		TEST_ASSERT(enc_len == b64e_size(len) + 1U);
+		unsigned int dec_len = b64_decode(enc, b64e_size(len), dec);
+		TEST_ASSERT(dec_len == len);
+		TEST_ASSERT(memcmp(raw, dec, len) == 0);
+	}
+
+	/* 32-byte Curve25519 key always encodes to 44 chars */
+	TEST_ASSERT(b64e_size(32) == 44U);
+}
+
+static void test_util_crypto_primitives(void) {
+	uint8_t a[32], b[32];
+	TEST_ASSERT(chipvpn_secure_random(a, sizeof(a)));
+	memcpy(b, a, sizeof(a));
+
+	TEST_ASSERT(chipvpn_secure_memcmp(a, b, sizeof(a)) == 0);
+	for(size_t i = 0; i < sizeof(a); i++) {
+		b[i] ^= 0x01;
+		TEST_ASSERT(chipvpn_secure_memcmp(a, b, sizeof(a)) != 0);
+		b[i] ^= 0x01;
+	}
+
+	chipvpn_secure_zero(a, sizeof(a));
+	static const uint8_t zeros[32] = {0};
+	TEST_ASSERT(memcmp(a, zeros, sizeof(zeros)) == 0);
+}
+
+int main(void) {
+	TEST_RUN(test_chacha20_rfc8439);
+	TEST_RUN(test_chacha20_streaming_chunks);
+	TEST_RUN(test_poly1305_rfc8439);
+	TEST_RUN(test_hchacha20_vector);
+	TEST_RUN(test_chacha20_poly1305_aead);
+	TEST_RUN(test_chacha20_poly1305_empty_keepalive);
+	TEST_RUN(test_xchacha20_poly1305_vector);
+	TEST_RUN(test_blake2s_rfc7693);
+	TEST_RUN(test_blake2s_hmac_and_noise_kdf);
+	TEST_RUN(test_curve25519_rfc7748);
+	TEST_RUN(test_base64_roundtrip);
+	TEST_RUN(test_util_crypto_primitives);
+	TEST_SUMMARY("test_crypto");
+	return 0;
+}

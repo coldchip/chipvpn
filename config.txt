@@ -1,0 +1,13 @@
+section:device
+name:cv-client
+network:10.64.0.2/16
+network:[fd67::1]/128
+mtu:1500
+public:ihjaCjeBm1xpEeVj9NEYfgLb5L51ByG6J4hFu4lYoQM=
+private:UE+1SZSYYjblA2KZ3RMlVXPoyIVVQ0p7Kx/gToXHyqo=
+ifup:ifup
+
+section:peer
+address:[0.0.0.0]:4433
+allow:0.0.0.0/0
+public:GMgfpuBPrYdxWSH3CqnpG9MUe1CcbNMxfivZyTPCNE8=
