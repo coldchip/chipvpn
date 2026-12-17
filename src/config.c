@@ -382,6 +382,17 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				continue;
 			}
 
+			if(strcmp(key, "keepalive") == 0) {
+				int keepalive;
+				if(sscanf(value, "%i", &keepalive) != 1 || keepalive < 0 || keepalive > 65535) {
+					LOG_FATAL("failed to parse peer keepalive [%s]", value);
+					return;
+				}
+
+				peer->config.keepalive = (uint32_t)keepalive * 1000U;
+				continue;
+			}
+
 			if(strcmp(key, "inbound") == 0) {
 				char address[128];
 				int prefix;

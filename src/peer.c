@@ -221,6 +221,7 @@ void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 
 	/* whenever peer requires a keepalive */
 	if(PEER_KEEPALIVE(peer)) {
+		LOG_INFO("KA");
 		chipvpn_peer_send_keepalive(peer, udp);
 	}
 }

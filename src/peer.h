@@ -24,14 +24,13 @@ extern "C"
 /* peer timers (wireguard compliant) */
 #define CHIPVPN_KEEPALIVE_TIMEOUT    10000ULL
 #define CHIPVPN_REKEY_TIMEOUT        5000ULL
-#define CHIPVPN_PERSISTENT_KEEPALIVE 20000ULL
 #define CHIPVPN_EPHEMERAL_EXPIRY     60000ULL
 
 /* peer timer logic */
 #define PEER_NEXT_OVERDUE_TX(peer) ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_OVERDUE_RX(peer) ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
 #define PEER_NEXT_RETRY(peer)      ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
-#define PEER_NEXT_KEEPALIVE(peer)  ((peer)->last_transmission + CHIPVPN_PERSISTENT_KEEPALIVE)
+#define PEER_NEXT_KEEPALIVE(peer)  ((peer)->last_transmission + (peer)->config.keepalive)
 #define PEER_NEXT_EXPIRY(peer)     ((peer)->last_created + CHIPVPN_EPHEMERAL_EXPIRY)
 
 /* base state predicates */
@@ -56,6 +55,7 @@ extern "C"
 )
 
 #define PEER_PERIODIC_KEEPALIVE(peer) ( \
+	(peer)->config.keepalive > 0U && \
 	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	GTEQ(chipvpn_get_tick(), PEER_NEXT_KEEPALIVE(peer)) \
 )
@@ -129,6 +129,7 @@ typedef struct chipvpn_peer {
 		size_t allow_size;
 		uint8_t static_public[CURVE25519_KEY_SIZE];
 		uint8_t psk[BLAKE2S_HASH_SIZE];
+		uint32_t keepalive;
 	} config;
 
 	/* firewall */
