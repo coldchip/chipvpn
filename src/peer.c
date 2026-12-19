@@ -52,7 +52,6 @@ bool chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chip
 
 	/* update timers and clear pending passive keepalive */
 	peer->last_transmission = chipvpn_get_tick();
-	peer->last_initiation   = chipvpn_get_tick();
 	PEER_ACK_CLEAR(peer, PEER_ACK_OWE_RX);
 
 	LOG_DEBUG("%p says: keying to [%s]:%u\n", peer, chipvpn_address_to_char(address), address->port);
@@ -205,12 +204,12 @@ bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
 	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
 }
 
-void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp) {
+void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, uint64_t tick_count) {
 	/* peer lifecycle service */
 	chipvpn_noise_expire_session(&peer->keyring);
 
 	/* whenever peer requires a rekey */
-	if(PEER_REKEY(peer)) {
+	if(STEP_ON(tick_count, CHIPVPN_REKEY_TIMEOUT) && PEER_REKEY(peer)) {
 		chipvpn_peer_send_auth(
 			peer, 
 			device, 

@@ -29,7 +29,6 @@ extern "C"
 /* peer timer logic */
 #define PEER_NEXT_OVERDUE_TX(peer) ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_OVERDUE_RX(peer) ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
-#define PEER_NEXT_RETRY(peer)      ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_KEEPALIVE(peer)  ((peer)->last_transmission + (peer)->config.keepalive)
 #define PEER_NEXT_EXPIRY(peer)     ((peer)->last_created + CHIPVPN_EPHEMERAL_EXPIRY)
 
@@ -62,11 +61,8 @@ extern "C"
 
 /* top-level predicates */
 #define PEER_REKEY(peer) ( \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_RETRY(peer)) && \
-	( \
-		PEER_PERIODIC_REKEY(peer) || \
-		PEER_OVERDUE_TX(peer) \
-	) \
+	PEER_PERIODIC_REKEY(peer) || \
+	PEER_OVERDUE_TX(peer) \
 )
 
 #define PEER_KEEPALIVE(peer) ( \
@@ -147,8 +143,6 @@ typedef struct chipvpn_peer {
 	uint8_t timestamp[TAI64N_SIZE];
 	/* last created, used for removing expired ephemeral peers */
 	uint64_t last_created;
-	/* last handshake initiation sent, retries are paced by CHIPVPN_REKEY_TIMEOUT */
-	uint64_t last_initiation;
 	/* last packet sent, used for NAT traversal & persistent keepalive, updated when there is any tx packet */
 	uint64_t last_transmission;
 	/* last timestamp of the first unacknowledged tx or unreplied rx packet */
@@ -172,7 +166,7 @@ bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const ch
 bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 
-void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp);
+void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, uint64_t tick_count);
 
 void                    chipvpn_peer_free(chipvpn_peer_t *peer);
 
