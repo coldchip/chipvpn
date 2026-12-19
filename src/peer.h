@@ -33,29 +33,28 @@ extern "C"
 #define PEER_NEXT_OVERDUE_RX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
 #define PEER_NEXT_RETRY(peer)            ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_KEEPALIVE(peer)        ((peer)->last_transmission + (peer)->config.keepalive)
-#define PEER_NEXT_EXPIRY(peer)           ((peer)->last_confirmation + CHIPVPN_EPHEMERAL_EXPIRY)
-
-#define PEER_NEXT_IPC_CONFIRM(peer)      ((peer)->last_ipc + CHIPVPN_IPC_INTERVAL)
+#define PEER_NEXT_IPC_CONFIRM(peer)      ((peer)->last_ipc_tx + CHIPVPN_IPC_INTERVAL)
+#define PEER_NEXT_IPC_EXPIRY(peer)       ((peer)->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY)
 
 /* base state predicates */
 #define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
 
 /* sub-trigger predicates */
 #define PEER_OVERDUE_TX(peer) ( \
-	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	(peer)->ack_state == PEER_ACK_OWE_TX && \
+	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	GTEQ(chipvpn_get_tick(), PEER_NEXT_OVERDUE_TX(peer)) \
 )
 
 #define PEER_OVERDUE_RX(peer) ( \
-	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	(peer)->ack_state == PEER_ACK_OWE_RX && \
+	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	GTEQ(chipvpn_get_tick(), PEER_NEXT_OVERDUE_RX(peer)) \
 )
 
 #define PEER_PERIODIC_REKEY(peer) ( \
-	!SESSION_FRESH(&(peer)->keyring.curr) && \
-	PEER_INITIATOR(peer) \
+	PEER_INITIATOR(peer) && \
+	!SESSION_FRESH(&(peer)->keyring.curr) \
 )
 
 #define PEER_PERIODIC_KEEPALIVE(peer) ( \
@@ -80,12 +79,13 @@ extern "C"
 
 #define PEER_CONFIRM(peer) ( \
 	(peer)->type == PEER_EPHEMERAL && \
+	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	GTEQ(chipvpn_get_tick(), PEER_NEXT_IPC_CONFIRM(peer)) \
 )
 
 #define PEER_EXPIRE(peer) ( \
 	(peer)->type == PEER_EPHEMERAL && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_EXPIRY(peer)) \
+	GTEQ(chipvpn_get_tick(), PEER_NEXT_IPC_EXPIRY(peer)) \
 )
 
 /* ack state transitions */
@@ -154,9 +154,9 @@ typedef struct chipvpn_peer {
 	/* last timestamp of the initiator */
 	uint8_t timestamp[TAI64N_SIZE];
 	/* last ipc confirmation sent, retries are paced by CHIPVPN_IPC_INTERVAL */
-	uint64_t last_ipc;
-	/* last last_confirmation with ipc, used for removing expired ephemeral peers */
-	uint64_t last_confirmation;
+	uint64_t last_ipc_tx;
+	/* last confirmation with ipc received, used for removing expired ephemeral peers */
+	uint64_t last_ipc_rx;
 	/* last handshake initiation sent, retries are paced by CHIPVPN_REKEY_TIMEOUT */
 	uint64_t last_initiation;
 	/* last packet sent, used for NAT traversal & persistent keepalive, updated when there is any tx packet */

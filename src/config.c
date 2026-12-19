@@ -45,7 +45,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), peer);
-				peer->last_confirmation = chipvpn_get_tick();
+
+				uint64_t now = chipvpn_get_tick();
+				peer->last_ipc_tx = now;
+				peer->last_ipc_rx = now;
+
 				continue;
 			}
 
@@ -68,8 +72,8 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 			chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(&vpn->device, key32);
 			if(!peer) {
-				LOG_FATAL("peer not found for remove [%s]", key_b64);
-				return;
+				LOG_WARN("peer not found for remove [%s]", key_b64);
+				continue;
 			}
 
 			chipvpn_list_remove(&peer->node);
@@ -118,11 +122,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 			chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(&vpn->device, key32);
 			if(!peer) {
-				LOG_FATAL("peer not found for confirmation [%s]", key_b64);
-				return;
+				LOG_WARN("peer not found for confirmation [%s]", key_b64);
+				continue;
 			}
 
-			peer->last_confirmation = chipvpn_get_tick();
+			peer->last_ipc_rx = chipvpn_get_tick();
 
 			continue;
 		}

@@ -187,10 +187,6 @@ bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
 
 		line[len] = '\0';
 
-		if(strcmp(line, "ping") == 0) {
-			continue;
-		}
-
 		return true;
 	}
 }

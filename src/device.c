@@ -279,17 +279,17 @@ void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvp
 	device->last_service = now;
 
 	chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers);
-
 	while(p != chipvpn_list_end(&device->peers)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
+		chipvpn_peer_t *peer = (chipvpn_peer_t *)p;
 		p = chipvpn_list_next(p);
-
-		chipvpn_peer_service(peer, device, udp, ipc);
 
 		if(PEER_EXPIRE(peer)) {
 			chipvpn_list_remove(&peer->node);
 			chipvpn_peer_free(peer);
+			continue;
 		}
+
+		chipvpn_peer_service(peer, device, udp, ipc);
 	}
 
 	if(chipvpn_log_status_enabled()) {

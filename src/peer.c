@@ -131,7 +131,7 @@ bool chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc) {
 		return false;
 	}
 
-	peer->last_ipc = chipvpn_get_tick();
+	peer->last_ipc_tx = chipvpn_get_tick();
 
 	return true;
 }
