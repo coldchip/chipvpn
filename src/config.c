@@ -64,6 +64,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				return;
 			}
 
+			if(strlen(key_b64) != 44) {
+				LOG_FATAL("public key must have the length of 44");
+				return;
+			}
+
 			uint8_t key32[CURVE25519_KEY_SIZE];
 			if(b64_decode((const uint8_t*)key_b64, strlen(key_b64), key32) != CURVE25519_KEY_SIZE) {
 				LOG_FATAL("invalid base64 public key for remove [%s]", key_b64);
@@ -111,6 +116,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			char key_b64[1024];
 			if(sscanf(value, "%1023s", key_b64) != 1) {
 				LOG_FATAL("failed to parse confirmation key [%s]", value);
+				return;
+			}
+
+			if(strlen(key_b64) != 44) {
+				LOG_FATAL("public key must have the length of 44");
 				return;
 			}
 

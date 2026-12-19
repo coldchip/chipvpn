@@ -155,40 +155,38 @@ bool chipvpn_ipc_printf(chipvpn_ipc_t *ipc, const char *format, ...) {
 }
 
 bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
-	while(true) {
-		size_t used = chipvpn_ipc_buf_used(&ipc->rx);
-		size_t len  = 0;
+	size_t used = chipvpn_ipc_buf_used(&ipc->rx);
+	size_t len  = 0;
 
-		while(len < used && ipc->rx.data[(ipc->rx.r + len) & CHIPVPN_IPC_BUFFER_MASK] != '\n') {
-			len++;
-		}
-
-		if(len == used) {
-			if(used == sizeof(ipc->rx.data)) {
-				chipvpn_ipc_disconnect(ipc);
-			}
-			return false;
-		}
-
-		if(len >= size) {
-			chipvpn_ipc_disconnect(ipc);
-			return false;
-		}
-
-		for(size_t i = 0; i < len; i++) {
-			line[i] = ipc->rx.data[(ipc->rx.r + i) & CHIPVPN_IPC_BUFFER_MASK];
-		}
-
-		ipc->rx.r += len + 1;
-
-		if(len > 0 && line[len - 1] == '\r') {
-			len--;
-		}
-
-		line[len] = '\0';
-
-		return true;
+	while(len < used && ipc->rx.data[(ipc->rx.r + len) & CHIPVPN_IPC_BUFFER_MASK] != '\n') {
+		len++;
 	}
+
+	if(len == used) {
+		if(used == sizeof(ipc->rx.data)) {
+			chipvpn_ipc_disconnect(ipc);
+		}
+		return false;
+	}
+
+	if(len >= size) {
+		chipvpn_ipc_disconnect(ipc);
+		return false;
+	}
+
+	for(size_t i = 0; i < len; i++) {
+		line[i] = ipc->rx.data[(ipc->rx.r + i) & CHIPVPN_IPC_BUFFER_MASK];
+	}
+
+	ipc->rx.r += len + 1;
+
+	if(len > 0 && line[len - 1] == '\r') {
+		len--;
+	}
+
+	line[len] = '\0';
+
+	return true;
 }
 
 bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chipvpn_address_t *address, chipvpn_packet_auth_t *packet) {
