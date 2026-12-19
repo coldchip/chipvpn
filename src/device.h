@@ -47,10 +47,6 @@ enum {
 	DASHBOARD_ONLINE
 };
 
-#define TICK_MS        625ULL
-#define STEPS_FROM(ms) ((ms) >= TICK_MS ? ((ms) / TICK_MS) : 1ULL)
-#define STEP_ON(t, ms) (((t) % STEPS_FROM(ms)) == 0ULL)
-
 typedef struct chipvpn_device {
 	chipvpn_list_node_t node;
 	int fd;
@@ -70,8 +66,7 @@ typedef struct chipvpn_device {
 
 	chipvpn_ratelimit_t ratelimit;
 
-	uint64_t tick_next;
-	uint64_t tick_count;
+	uint64_t last_service;
 
 	char *postup;
 	char *postdown;

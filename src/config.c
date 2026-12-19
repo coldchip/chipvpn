@@ -46,7 +46,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 				chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), peer);
 				peer->last_created = chipvpn_get_tick();
-				peer->last_ipc     = chipvpn_get_tick();
+				peer->last_ipc_rx  = chipvpn_get_tick();
 				continue;
 			}
 
@@ -123,7 +123,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				return;
 			}
 
-			peer->last_ipc = chipvpn_get_tick();
+			peer->last_ipc_rx = chipvpn_get_tick();
 
 			continue;
 		}

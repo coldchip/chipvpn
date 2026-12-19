@@ -459,6 +459,7 @@ static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	chipvpn_peer_t *ephem = chipvpn_peer_create();
 	ephem->type         = PEER_EPHEMERAL;
 	ephem->last_created = mock_tick;
+	ephem->last_ipc_rx  = mock_tick;
 	TEST_ASSERT(!PEER_EXPIRE(ephem));
 
 	/* ephemeral peer without active session expires after CHIPVPN_EPHEMERAL_EXPIRY (60s) */

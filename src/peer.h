@@ -26,17 +26,18 @@ extern "C"
 #define CHIPVPN_REKEY_TIMEOUT        5000ULL
 #define CHIPVPN_EPHEMERAL_EXPIRY     60000ULL
 
-#define CHIPVPN_IPC_CONFIRMATION     120000ULL
+#define CHIPVPN_IPC_INTERVAL         30000ULL
 #define CHIPVPN_IPC_EXPIRY           180000ULL
 
 /* peer timer logic */
 #define PEER_NEXT_OVERDUE_TX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_OVERDUE_RX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
+#define PEER_NEXT_RETRY(peer)            ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_KEEPALIVE(peer)        ((peer)->last_transmission + (peer)->config.keepalive)
 #define PEER_NEXT_EXPIRY(peer)           ((peer)->last_created + CHIPVPN_EPHEMERAL_EXPIRY)
 
-#define PEER_NEXT_CONFIRMATION(peer)     ((peer)->last_ipc + CHIPVPN_IPC_CONFIRMATION)
-#define PEER_NEXT_IPC_EXPIRY(peer)       ((peer)->last_ipc + CHIPVPN_IPC_EXPIRY)
+#define PEER_NEXT_CONFIRM(peer)          ((peer)->last_ipc_tx + CHIPVPN_IPC_INTERVAL)
+#define PEER_NEXT_IPC_EXPIRY(peer)       ((peer)->last_ipc_rx + CHIPVPN_IPC_EXPIRY)
 
 /* base state predicates */
 #define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
@@ -67,13 +68,16 @@ extern "C"
 
 /* top-level predicates */
 #define PEER_REKEY(peer) ( \
-	PEER_PERIODIC_REKEY(peer) || \
-	PEER_OVERDUE_TX(peer) \
+	GTEQ(chipvpn_get_tick(), PEER_NEXT_RETRY(peer)) && \
+	( \
+		PEER_PERIODIC_REKEY(peer) || \
+		PEER_OVERDUE_TX(peer) \
+	) \
 )
 
-#define PEER_CONFIRMATION(peer) ( \
+#define PEER_CONFIRM(peer) ( \
 	(peer)->type == PEER_EPHEMERAL && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_CONFIRMATION(peer)) \
+	GTEQ(chipvpn_get_tick(), PEER_NEXT_CONFIRM(peer)) \
 )
 
 #define PEER_KEEPALIVE(peer) ( \
@@ -158,9 +162,13 @@ typedef struct chipvpn_peer {
 	/* last timestamp of the initiator */
 	uint8_t timestamp[TAI64N_SIZE];
 	/* last ipc, used for confirming with ipc server whether this peer is valid */
-	uint64_t last_ipc;
+	uint64_t last_ipc_rx;
+	/* last ipc confirmation sent, retries are paced by CHIPVPN_IPC_INTERVAL */
+	uint64_t last_ipc_tx;
 	/* last created, used for removing expired ephemeral peers */
 	uint64_t last_created;
+	/* last handshake initiation sent, retries are paced by CHIPVPN_REKEY_TIMEOUT */
+	uint64_t last_initiation;
 	/* last packet sent, used for NAT traversal & persistent keepalive, updated when there is any tx packet */
 	uint64_t last_transmission;
 	/* last timestamp of the first unacknowledged tx or unreplied rx packet */
@@ -174,6 +182,7 @@ chipvpn_peer_t         *chipvpn_peer_create();
 bool                    chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);
 bool                    chipvpn_peer_send_auth_reply(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);
 bool                    chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *socket);
+bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc);
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
 
@@ -184,7 +193,7 @@ bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const ch
 bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 
-void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc, uint64_t tick_count);
+void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
 
 void                    chipvpn_peer_free(chipvpn_peer_t *peer);
 
