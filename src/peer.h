@@ -24,20 +24,18 @@ extern "C"
 /* peer timers (wireguard compliant) */
 #define CHIPVPN_KEEPALIVE_TIMEOUT    10000ULL
 #define CHIPVPN_REKEY_TIMEOUT        5000ULL
-#define CHIPVPN_EPHEMERAL_EXPIRY     60000ULL
+#define CHIPVPN_EPHEMERAL_EXPIRY     180000ULL
 
 #define CHIPVPN_IPC_INTERVAL         30000ULL
-#define CHIPVPN_IPC_EXPIRY           180000ULL
 
 /* peer timer logic */
 #define PEER_NEXT_OVERDUE_TX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_OVERDUE_RX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
 #define PEER_NEXT_RETRY(peer)            ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_KEEPALIVE(peer)        ((peer)->last_transmission + (peer)->config.keepalive)
-#define PEER_NEXT_EXPIRY(peer)           ((peer)->last_created + CHIPVPN_EPHEMERAL_EXPIRY)
+#define PEER_NEXT_EXPIRY(peer)           ((peer)->last_confirmation + CHIPVPN_EPHEMERAL_EXPIRY)
 
-#define PEER_NEXT_CONFIRM(peer)          ((peer)->last_ipc_tx + CHIPVPN_IPC_INTERVAL)
-#define PEER_NEXT_IPC_EXPIRY(peer)       ((peer)->last_ipc_rx + CHIPVPN_IPC_EXPIRY)
+#define PEER_NEXT_IPC_CONFIRM(peer)      ((peer)->last_ipc + CHIPVPN_IPC_INTERVAL)
 
 /* base state predicates */
 #define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
@@ -75,25 +73,19 @@ extern "C"
 	) \
 )
 
-#define PEER_CONFIRM(peer) ( \
-	(peer)->type == PEER_EPHEMERAL && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_CONFIRM(peer)) \
-)
-
 #define PEER_KEEPALIVE(peer) ( \
 	PEER_PERIODIC_KEEPALIVE(peer) || \
 	PEER_OVERDUE_RX(peer) \
 )
 
+#define PEER_CONFIRM(peer) ( \
+	(peer)->type == PEER_EPHEMERAL && \
+	GTEQ(chipvpn_get_tick(), PEER_NEXT_IPC_CONFIRM(peer)) \
+)
+
 #define PEER_EXPIRE(peer) ( \
 	(peer)->type == PEER_EPHEMERAL && \
-	(( \
-		!SESSION_ACTIVE(&(peer)->keyring.curr) && \
-		GTEQ(chipvpn_get_tick(), PEER_NEXT_EXPIRY(peer)) \
-	) || \
-	( \
-		GTEQ(chipvpn_get_tick(), PEER_NEXT_IPC_EXPIRY(peer)) \
-	)) \
+	GTEQ(chipvpn_get_tick(), PEER_NEXT_EXPIRY(peer)) \
 )
 
 /* ack state transitions */
@@ -161,12 +153,10 @@ typedef struct chipvpn_peer {
 	uint64_t rx;
 	/* last timestamp of the initiator */
 	uint8_t timestamp[TAI64N_SIZE];
-	/* last ipc, used for confirming with ipc server whether this peer is valid */
-	uint64_t last_ipc_rx;
 	/* last ipc confirmation sent, retries are paced by CHIPVPN_IPC_INTERVAL */
-	uint64_t last_ipc_tx;
-	/* last created, used for removing expired ephemeral peers */
-	uint64_t last_created;
+	uint64_t last_ipc;
+	/* last last_confirmation with ipc, used for removing expired ephemeral peers */
+	uint64_t last_confirmation;
 	/* last handshake initiation sent, retries are paced by CHIPVPN_REKEY_TIMEOUT */
 	uint64_t last_initiation;
 	/* last packet sent, used for NAT traversal & persistent keepalive, updated when there is any tx packet */
