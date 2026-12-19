@@ -204,7 +204,7 @@ bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
 	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
 }
 
-void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, uint64_t tick_count) {
+void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc, uint64_t tick_count) {
 	/* peer lifecycle service */
 	chipvpn_noise_expire_session(&peer->keyring);
 
@@ -216,6 +216,11 @@ void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 			udp, 
 			PEER_INITIATOR(peer) ? &peer->config.endpoint : &peer->address
 		);
+	}
+
+	/* whenever peer requires a ipc confirmation */
+	if(STEP_ON(tick_count, CHIPVPN_REKEY_TIMEOUT) && PEER_CONFIRMATION(peer)) {
+		chipvpn_ipc_send_check(ipc, peer->config.static_public);
 	}
 
 	/* whenever peer requires a keepalive */

@@ -283,9 +283,9 @@ void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvp
 		chipvpn_peer_t *peer = (chipvpn_peer_t *)p;
 		p = chipvpn_list_next(p);
 
-		chipvpn_peer_service(peer, device, udp, device->tick_count);
+		chipvpn_peer_service(peer, device, udp, ipc, device->tick_count);
 
-		if(PEER_EXPIRE(peer) || (peer->type == PEER_EPHEMERAL && IPC_EXPIRED(ipc))) {
+		if(PEER_EXPIRE(peer) || (peer->type == PEER_EPHEMERAL)) {
 			chipvpn_list_remove(&peer->node);
 			chipvpn_peer_free(peer);
 		}

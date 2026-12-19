@@ -46,6 +46,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 				chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), peer);
 				peer->last_created = chipvpn_get_tick();
+				peer->last_ipc     = chipvpn_get_tick();
 				continue;
 			}
 
@@ -100,6 +101,30 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			entry->size    = sizeof(payload.packet);
 			memcpy(entry->buffer, &payload.packet, sizeof(payload.packet));
 			chipvpn_queue_push_commit(&vpn->udp.rx_queue);
+			continue;
+		}
+
+		if(strcmp(key, "valid") == 0) {
+			char key_b64[1024];
+			if(sscanf(value, "%1023s", key_b64) != 1) {
+				LOG_FATAL("failed to parse confirmation key [%s]", value);
+				return;
+			}
+
+			uint8_t key32[CURVE25519_KEY_SIZE];
+			if(b64_decode((const uint8_t*)key_b64, strlen(key_b64), key32) != CURVE25519_KEY_SIZE) {
+				LOG_FATAL("invalid base64 public key for confirmation [%s]", key_b64);
+				return;
+			}
+
+			chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(&vpn->device, key32);
+			if(!peer) {
+				LOG_FATAL("peer not found for confirmation [%s]", key_b64);
+				return;
+			}
+
+			peer->last_ipc = chipvpn_get_tick();
+
 			continue;
 		}
 

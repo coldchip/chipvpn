@@ -129,8 +129,7 @@ bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr) {
 		return false;
 	}
 
-	ipc->addr           = *addr;
-	ipc->last_reception = chipvpn_get_tick();
+	ipc->addr = *addr;
 
 	return true;
 }
@@ -186,8 +185,7 @@ bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size) {
 			len--;
 		}
 
-		line[len]           = '\0';
-		ipc->last_reception = chipvpn_get_tick();
+		line[len] = '\0';
 
 		if(strcmp(line, "ping") == 0) {
 			continue;
@@ -207,6 +205,14 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 	b64_encode((const uint8_t *)&replay, sizeof(replay), (uint8_t *)replay_b64);
 
 	return chipvpn_ipc_printf(ipc, "AUTH %s %s", static_public_b64, replay_b64);
+}
+
+bool chipvpn_ipc_send_check(chipvpn_ipc_t *ipc, const uint8_t *static_public) {
+	char static_public_b64[64] = {0};
+
+	b64_encode(static_public, CURVE25519_KEY_SIZE, (uint8_t *)static_public_b64);
+
+	return chipvpn_ipc_printf(ipc, "CHECK %s", static_public_b64);
 }
 
 void chipvpn_ipc_preselect(chipvpn_ipc_t *ipc, fd_set *rdset, fd_set *wdset, int *max) {
