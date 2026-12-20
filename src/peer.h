@@ -24,9 +24,9 @@ extern "C"
 /* peer timers (wireguard compliant) */
 #define CHIPVPN_KEEPALIVE_TIMEOUT    10000ULL
 #define CHIPVPN_REKEY_TIMEOUT        5000ULL
-#define CHIPVPN_EPHEMERAL_EXPIRY     180000ULL
 
 #define CHIPVPN_IPC_INTERVAL         30000ULL
+#define CHIPVPN_EPHEMERAL_EXPIRY     100000ULL
 
 /* peer timer logic */
 #define PEER_NEXT_OVERDUE_TX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
@@ -147,10 +147,14 @@ typedef struct chipvpn_peer {
 	/* states and timers */
 	/* peer type, permanent or ephemeral */
 	int type;
-	/* packets sent in the inner tunnel */
+	/* bytes sent in the inner tunnel */
 	uint64_t tx;
-	/* packets received in the inner tunnel */
+	/* bytes received in the inner tunnel */
 	uint64_t rx;
+	/* delta bytes sent in the inner tunnel */
+	uint64_t delta_tx;
+	/* delta bytes received in the inner tunnel */
+	uint64_t delta_rx;
 	/* last timestamp of the initiator */
 	uint8_t timestamp[TAI64N_SIZE];
 	/* last ipc confirmation sent, retries are paced by CHIPVPN_IPC_INTERVAL */

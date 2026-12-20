@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <errno.h>
 #include <unistd.h>
+#include <inttypes.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -201,12 +202,12 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 	return chipvpn_ipc_printf(ipc, "AUTH %s %s", static_public_b64, replay_b64);
 }
 
-bool chipvpn_ipc_send_check(chipvpn_ipc_t *ipc, const uint8_t *static_public) {
+bool chipvpn_ipc_send_check(chipvpn_ipc_t *ipc, const uint8_t *static_public, uint64_t tx, uint64_t rx) {
 	char static_public_b64[64] = {0};
 
 	b64_encode(static_public, CURVE25519_KEY_SIZE, (uint8_t *)static_public_b64);
 
-	return chipvpn_ipc_printf(ipc, "CHECK %s", static_public_b64);
+	return chipvpn_ipc_printf(ipc, "CHECK %s %" PRIu64 ":%" PRIu64, static_public_b64, tx, rx);
 }
 
 void chipvpn_ipc_preselect(chipvpn_ipc_t *ipc, fd_set *rdset, fd_set *wdset, int *max) {

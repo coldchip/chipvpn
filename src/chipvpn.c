@@ -252,7 +252,8 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 		return;
 	}
 
-	peer->rx += unpadded;
+	peer->rx       += unpadded;
+	peer->delta_rx += unpadded;
 
 	chipvpn_queue_push(&vpn->device.tx_queue, payload, unpadded, NULL);
 }
@@ -342,7 +343,8 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		/* any outbound packet is considered sending a keepalive packet */
 		peer->last_transmission = chipvpn_get_tick();
 
-		peer->tx += r;
+		peer->tx       += r;
+		peer->delta_tx += r;
 
 		chipvpn_queue_vector_t vector[] = {
 			{ .data = &header, .size = sizeof(header) }, 

@@ -127,10 +127,12 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 }
 
 bool chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc) {
-	if(!chipvpn_ipc_send_check(ipc, peer->config.static_public)) {
+	if(!chipvpn_ipc_send_check(ipc, peer->config.static_public, peer->delta_tx, peer->delta_rx)) {
 		return false;
 	}
 
+	peer->delta_tx    = 0ULL;
+	peer->delta_rx    = 0ULL;
 	peer->last_ipc_tx = chipvpn_get_tick();
 
 	return true;
