@@ -29,12 +29,12 @@ extern "C"
 #define CHIPVPN_EPHEMERAL_EXPIRY     100000ULL
 
 /* peer timer logic */
-#define PEER_NEXT_OVERDUE_TX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
-#define PEER_NEXT_OVERDUE_RX(peer)       ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
-#define PEER_NEXT_RETRY(peer)            ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
-#define PEER_NEXT_KEEPALIVE(peer)        ((peer)->last_transmission + (peer)->config.keepalive)
-#define PEER_NEXT_IPC_CONFIRM(peer)      ((peer)->last_ipc_tx + CHIPVPN_IPC_INTERVAL)
-#define PEER_NEXT_IPC_EXPIRY(peer)       ((peer)->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY)
+#define PEER_NEXT_OVERDUE_TX(peer)  ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
+#define PEER_NEXT_OVERDUE_RX(peer)  ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
+#define PEER_NEXT_RETRY(peer)       ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
+#define PEER_NEXT_KEEPALIVE(peer)   ((peer)->last_transmission + (peer)->config.keepalive)
+#define PEER_NEXT_IPC_CONFIRM(peer) ((peer)->last_ipc_tx + CHIPVPN_IPC_INTERVAL)
+#define PEER_NEXT_IPC_EXPIRY(peer)  ((peer)->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY)
 
 /* base state predicates */
 #define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
