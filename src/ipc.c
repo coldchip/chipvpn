@@ -199,7 +199,7 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 	b64_encode(static_public, CURVE25519_KEY_SIZE, (uint8_t *)static_public_b64);
 	b64_encode((const uint8_t *)&replay, sizeof(replay), (uint8_t *)replay_b64);
 
-	return chipvpn_ipc_printf(ipc, "AUTH %s %s", static_public_b64, replay_b64);
+	return chipvpn_ipc_printf(ipc, "auth %s %s %s %u", static_public_b64, replay_b64, chipvpn_address_to_char(address), address->port);
 }
 
 bool chipvpn_ipc_send_check(chipvpn_ipc_t *ipc, const uint8_t *static_public, uint64_t tx, uint64_t rx) {
@@ -207,7 +207,7 @@ bool chipvpn_ipc_send_check(chipvpn_ipc_t *ipc, const uint8_t *static_public, ui
 
 	b64_encode(static_public, CURVE25519_KEY_SIZE, (uint8_t *)static_public_b64);
 
-	return chipvpn_ipc_printf(ipc, "CHECK %s %" PRIu64 ":%" PRIu64, static_public_b64, tx, rx);
+	return chipvpn_ipc_printf(ipc, "valid %s %" PRIu64 ":%" PRIu64, static_public_b64, tx, rx);
 }
 
 void chipvpn_ipc_preselect(chipvpn_ipc_t *ipc, fd_set *rdset, fd_set *wdset, int *max) {

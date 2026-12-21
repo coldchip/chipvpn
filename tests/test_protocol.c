@@ -471,11 +471,12 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	char ipc_msg[1024] = {0};
 	TEST_ASSERT(read(ctl, ipc_msg, sizeof(ipc_msg) - 1) > 0);
 
-	const char *auth_line = strstr(ipc_msg, "AUTH ");
+	const char *auth_line = strstr(ipc_msg, "auth ");
 	TEST_ASSERT(auth_line != NULL);
 
-	char got_pub[128] = {0}, got_replay[512] = {0};
-	TEST_ASSERT(sscanf(auth_line, "AUTH %127s %511s", got_pub, got_replay) == 2);
+	char got_pub[128] = {0}, got_replay[512] = {0}, got_address[128] = {0};
+	int got_port = 0;
+	TEST_ASSERT(sscanf(auth_line, "auth %127s %511s %127s %u", got_pub, got_replay, got_address, &got_port) == 4);
 
 	TEST_ASSERT(strcmp(got_pub, c_pub_b64) == 0);
 
@@ -527,7 +528,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	ipc_pump(&server.vpn.ipc);
 
 	char check[128] = {0}, expect[128];
-	snprintf(expect, sizeof(expect), "CHECK %s 0:0\n", got_pub);
+	snprintf(expect, sizeof(expect), "valid %s 0:0\n", got_pub);
 	TEST_ASSERT(read(ctl, check, sizeof(check) - 1) > 0);
 	TEST_ASSERT(strcmp(check, expect) == 0);
 
