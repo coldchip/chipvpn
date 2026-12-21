@@ -86,7 +86,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			continue;
 		}
 
-		if(strcmp(key, "auth") == 0) {
+		if(strcmp(key, "replay") == 0) {
 			size_t len = strlen(value);
 			if(len != b64e_size(sizeof(chipvpn_auth_replay_t))) {
 				LOG_WARN("invalid auth payload length [%zu]", len);

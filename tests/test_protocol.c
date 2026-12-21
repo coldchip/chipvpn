@@ -489,7 +489,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 		"allow:10.8.0.2/32\n"
 		"inbound:0.0.0.0/0\n"
 		"outbound:0.0.0.0/0\n"
-		"auth:%s\n",
+		"replay:%s\n",
 		got_pub, got_replay
 	);
 	TEST_ASSERT(write(ctl, reply_cmd, strlen(reply_cmd)) == (ssize_t)strlen(reply_cmd));
