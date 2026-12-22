@@ -170,14 +170,33 @@ bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16
 	return true;
 }
 
+/* an all zero public key stands for none */
+static bool chipvpn_peer_key_set(const uint8_t *key) {
+	static const uint8_t none[CURVE25519_KEY_SIZE] = {0};
+	return memcmp(key, none, sizeof(none)) != 0;
+}
+
+bool chipvpn_peer_has_public_key(chipvpn_peer_t *peer) {
+	return chipvpn_peer_key_set(peer->static_public);
+}
+
+/* a public key names one peer, so a key another peer of the device has is refused */
 bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key) {
-	if(strlen(key) != 44) {
+	/* 44 characters without padding decode to 33 bytes */
+	uint8_t public[CURVE25519_KEY_SIZE + 1];
+
+	if(strlen(key) != 44 || b64_decode((const uint8_t*)key, strlen(key), public) != CURVE25519_KEY_SIZE || !chipvpn_peer_key_set(public)) {
 		return false;
 	}
 
-	if(b64_decode((const uint8_t*)key, strlen(key), peer->static_public) != CURVE25519_KEY_SIZE) {
-		return false;
+	if(peer->device) {
+		chipvpn_peer_t *other = chipvpn_device_lookup_peer_by_pubkey(peer->device, public);
+		if(other && other != peer) {
+			return false;
+		}
 	}
+
+	memcpy(peer->static_public, public, CURVE25519_KEY_SIZE);
 
 	/* file the peer under its new key */
 	return !peer->device || chipvpn_device_index_peer(peer->device, peer);

@@ -485,11 +485,26 @@ static void test_device_routing_and_peer_tables(void) {
 	TEST_ASSERT(loose && !chipvpn_peer_add_allowip(loose, "10.99.3.0", 24));
 	chipvpn_peer_free(loose);
 
-	/* of two peers with the same public key the older one is found */
+	/* a public key names one peer, so a second peer can't take the key of another */
 	char key_b64[64] = {0};
 	b64_encode(fx.c_dev.static_public, CURVE25519_KEY_SIZE, (uint8_t *)key_b64);
-	TEST_ASSERT(chipvpn_peer_set_public_key(twin, key_b64));
+	TEST_ASSERT(!chipvpn_peer_has_public_key(twin));
+	TEST_ASSERT(!chipvpn_peer_set_public_key(twin, key_b64));
+	TEST_ASSERT(!chipvpn_peer_has_public_key(twin));
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == fx.p_on_s);
+
+	/* nor can a peer that already has the key be added to the device a second time */
+	chipvpn_peer_t *copy = chipvpn_peer_create();
+	TEST_ASSERT(copy && chipvpn_peer_set_public_key(copy, key_b64));
+	TEST_ASSERT(!chipvpn_device_add_peer(&fx.s_dev, copy));
+	chipvpn_peer_free(copy);
+
+	/* an all zero key stands for none, and a key that decodes to 33 bytes is refused before it is copied */
+	uint8_t psk_before[sizeof(twin->psk)];
+	memcpy(psk_before, twin->psk, sizeof(psk_before));
+	TEST_ASSERT(!chipvpn_peer_set_public_key(twin, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
+	TEST_ASSERT(!chipvpn_peer_set_public_key(twin, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
+	TEST_ASSERT(memcmp(psk_before, twin->psk, sizeof(psk_before)) == 0);
 
 	/* a session index stays reachable as it moves from the handshake to the next and current session */
 	chipvpn_packet_auth_t auth;
@@ -518,11 +533,13 @@ static void test_device_routing_and_peer_tables(void) {
 	TEST_ASSERT(produce_connect(&fx.s_dev, fx.p_on_s, &auth) == CHIPVPN_NOISE_OK);
 	TEST_ASSERT(chipvpn_hashtable_lookup(&fx.s_dev.indices, index) == NULL);
 
-	/* a removed peer is gone from every lookup, and the younger twin takes over its key */
+	/* a removed peer is gone from every lookup, which frees its key for another peer */
 	chipvpn_device_remove_peer(&fx.s_dev, fx.p_on_s);
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == twin);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &outer) == NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_handshake(&fx.s_dev, fx.p_on_s->handshake.inbound_id) == NULL);
+	TEST_ASSERT(chipvpn_peer_set_public_key(twin, key_b64));
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == twin);
 
 	chipvpn_device_remove_peer(&fx.s_dev, other);
 	chipvpn_device_remove_peer(&fx.s_dev, twin);

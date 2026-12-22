@@ -345,11 +345,13 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 		}
 
 		if(section == COMMAND_PEER_SECTION) {
-			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
-			if(!peer) {
+			/* the lines of a peer section configure the last peer, an empty list would hand out its sentinel */
+			if(chipvpn_list_empty(&vpn->device.peers)) {
 				LOG_FATAL("no active peer for config key [%s]", key);
 				return;
 			}
+
+			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
 
 			if(strcmp(key, "ephemeral") == 0) {
 				peer->type = PEER_EPHEMERAL;
@@ -401,6 +403,33 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				if(sscanf(value, "%1023s", key_b64) != 1) {
 					LOG_FATAL("failed to parse peer public key");
 					return;
+				}
+
+				/* 44 characters without padding decode to 33 bytes */
+				uint8_t key32[CURVE25519_KEY_SIZE + 1];
+				if(strlen(key_b64) != 44 || b64_decode((const uint8_t*)key_b64, 44, key32) != CURVE25519_KEY_SIZE) {
+					LOG_FATAL("invalid peer public key [%s]", key_b64);
+					return;
+				}
+
+				/* a public key names one peer, so a new section with the key of an existing peer updates that one */
+				chipvpn_peer_t *existing = chipvpn_device_lookup_peer_by_pubkey(&vpn->device, key32);
+				if(existing && existing != peer) {
+					if(chipvpn_peer_has_public_key(peer)) {
+						LOG_FATAL("public key [%s] belongs to another peer", key_b64);
+						return;
+					}
+
+					/* the lines before public: went to the new peer and are dropped with it */
+					chipvpn_device_remove_peer(&vpn->device, peer);
+					chipvpn_peer_free(peer);
+
+					/* the following lines configure the last peer */
+					chipvpn_list_remove(&existing->node);
+					chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), existing);
+
+					LOG_INFO("updating peer [%s]", key_b64);
+					continue;
 				}
 
 				if(!chipvpn_peer_set_public_key(peer, key_b64)) {

@@ -190,6 +190,7 @@ bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, ch
 
 bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix);
 bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);
+bool                    chipvpn_peer_has_public_key(chipvpn_peer_t *peer);
 bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 

@@ -85,6 +85,11 @@ static uint32_t chipvpn_device_pubkey_hash(chipvpn_device_t *device, const uint8
 }
 
 bool chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+	/* a public key names one peer, a peer without a key yet gets one later */
+	if(chipvpn_peer_has_public_key(peer) && chipvpn_device_lookup_peer_by_pubkey(device, peer->static_public)) {
+		return false;
+	}
+
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
 	peer->device = device;
 
@@ -134,7 +139,7 @@ bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	bool     success = true;
 	uint32_t hash    = chipvpn_device_pubkey_hash(device, peer->static_public);
 
-	/* refile only a changed key, so the peer stays behind older peers with the same key */
+	/* refile only when the key changed, not for every new index */
 	if(!chipvpn_hashtable_linked(&peer->pubkey) || peer->pubkey.hash != hash) {
 		chipvpn_hashtable_remove(&device->pubkeys, &peer->pubkey);
 		success = chipvpn_hashtable_insert(&device->pubkeys, &peer->pubkey, hash, peer);
