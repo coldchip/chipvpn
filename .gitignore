@@ -8,6 +8,7 @@ tests/test_noise
 tests/test_network
 tests/test_protocol
 tests/test_random
+tests/bench_peers
 test-suite.log
 
 libtool

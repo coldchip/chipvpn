@@ -44,6 +44,10 @@ tests_test_protocol_SOURCES = tests/test_protocol.c $(LIB_SOURCES)
 tests_test_random_SOURCES   = tests/test_random.c $(LIB_SOURCES)
 tests_test_random_LDADD     = -lm
 
+# built on request only: make tests/bench_peers
+EXTRA_PROGRAMS = tests/bench_peers
+tests_bench_peers_SOURCES = tests/bench_peers.c $(LIB_SOURCES)
+
 CFLAGS  = -O3 -std=gnu99 -Wall -Wextra
 LDFLAGS = -s
 LDADD = 
