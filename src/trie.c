@@ -47,7 +47,7 @@ static inline bool chipvpn_trie_match(const chipvpn_trie_node_t *node, const uin
 	return chipvpn_trie_common(node->key, key) >= node->prefix;
 }
 
-static chipvpn_trie_node_t *chipvpn_trie_node(const uint64_t *key, uint8_t prefix, void *value) {
+static chipvpn_trie_node_t *chipvpn_trie_node(const uint64_t *key, uint8_t prefix, uint8_t bits, void *value) {
 	chipvpn_trie_node_t *node = calloc(1, sizeof(*node));
 	if(!node) {
 		return NULL;
@@ -57,11 +57,20 @@ static chipvpn_trie_node_t *chipvpn_trie_node(const uint64_t *key, uint8_t prefi
 	node->key[0] = prefix == 0 ? 0 : key[0] & (prefix >= 64 ? UINT64_MAX : UINT64_MAX << (64 - prefix));
 	node->key[1] = prefix <= 64 ? 0 : key[1] & (UINT64_MAX << (128 - prefix));
 	node->prefix = prefix;
+	node->bits   = bits;
 	node->value  = value;
 	return node;
 }
 
-bool chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value) {
+static void chipvpn_trie_own(chipvpn_trie_node_t *node, chipvpn_trie_node_t **owned) {
+	if(owned) {
+		node->next_owned = *owned;
+		*owned           = node;
+	}
+}
+
+/* owned collects the networks value ends up owning, for chipvpn_trie_remove(), NULL when the trie is only ever freed whole */
+bool chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value, chipvpn_trie_node_t **owned) {
 	uint64_t key[2];
 	uint8_t  bits;
 
@@ -79,6 +88,7 @@ bool chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network,
 			/* the network is already there, its first owner keeps it */
 			if(!node->value) {
 				node->value = value;
+				chipvpn_trie_own(node, owned);
 			}
 			return true;
 		}
@@ -86,7 +96,7 @@ bool chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network,
 		link = &node->child[chipvpn_trie_bit(key, node->prefix)];
 	}
 
-	chipvpn_trie_node_t *leaf = chipvpn_trie_node(key, prefix, value);
+	chipvpn_trie_node_t *leaf = chipvpn_trie_node(key, prefix, bits, value);
 	if(!leaf) {
 		return false;
 	}
@@ -101,7 +111,7 @@ bool chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network,
 			leaf->child[chipvpn_trie_bit(node->key, prefix)] = node;
 		} else {
 			/* they part at bit split, join them under a node that holds no value */
-			top = chipvpn_trie_node(key, split, NULL);
+			top = chipvpn_trie_node(key, split, bits, NULL);
 			if(!top) {
 				free(leaf);
 				return false;
@@ -113,6 +123,7 @@ bool chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network,
 	}
 
 	*link = top;
+	chipvpn_trie_own(leaf, owned);
 	return true;
 }
 
@@ -128,34 +139,30 @@ static void chipvpn_trie_prune(chipvpn_trie_node_t **link) {
 	free(node);
 }
 
-void chipvpn_trie_remove(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value) {
-	uint64_t key[2];
-	uint8_t  bits;
+/* remove the networks of one owner, owned is the list chipvpn_trie_insert() built for it */
+void chipvpn_trie_remove(chipvpn_trie_t *trie, chipvpn_trie_node_t **owned) {
+	while(*owned) {
+		chipvpn_trie_node_t *node = *owned;
 
-	chipvpn_trie_node_t **link = chipvpn_trie_root(trie, network, key, &bits);
-	if(!link || network->prefix > bits) {
-		return;
-	}
+		*owned           = node->next_owned;
+		node->next_owned = NULL;
+		node->value      = NULL;
 
-	chipvpn_trie_node_t **parent = NULL;
-	chipvpn_trie_node_t  *node;
+		/* every node sits on the path of its own key, which leads to the links to it and to its parent */
+		chipvpn_trie_node_t **link   = node->bits == 32 ? &trie->root4 : &trie->root6;
+		chipvpn_trie_node_t **parent = NULL;
 
-	while((node = *link) && node->prefix < network->prefix && chipvpn_trie_match(node, key)) {
-		parent = link;
-		link   = &node->child[chipvpn_trie_bit(key, node->prefix)];
-	}
+		while(*link != node) {
+			parent = link;
+			link   = &(*link)->child[chipvpn_trie_bit(node->key, (*link)->prefix)];
+		}
 
-	/* only the exact network, and only for the value that owns it */
-	if(!node || node->prefix != network->prefix || !chipvpn_trie_match(node, key) || node->value != value) {
-		return;
-	}
+		chipvpn_trie_prune(link);
 
-	node->value = NULL;
-	chipvpn_trie_prune(link);
-
-	/* the parent may have been joining node to a sibling */
-	if(parent) {
-		chipvpn_trie_prune(parent);
+		/* the parent may have been joining node to a sibling */
+		if(parent) {
+			chipvpn_trie_prune(parent);
+		}
 	}
 }
 

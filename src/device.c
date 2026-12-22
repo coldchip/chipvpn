@@ -88,17 +88,12 @@ bool chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
 	peer->device = device;
 
-	bool success = chipvpn_device_index_peer(device, peer);
-
-	for(size_t i = 0; success && i < peer->config.allow_size; i++) {
-		success = chipvpn_trie_insert(&device->allowedips, &peer->config.allow[i], peer);
-	}
-
-	if(!success) {
+	if(!chipvpn_device_index_peer(device, peer)) {
 		chipvpn_device_remove_peer(device, peer);
+		return false;
 	}
 
-	return success;
+	return true;
 }
 
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
@@ -106,9 +101,7 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
 		return;
 	}
 
-	for(size_t i = 0; i < peer->config.allow_size; i++) {
-		chipvpn_trie_remove(&device->allowedips, &peer->config.allow[i], peer);
-	}
+	chipvpn_trie_remove(&device->allowedips, &peer->allowedips);
 
 	for(size_t i = 0; i < PEER_MAX_INDICES; i++) {
 		chipvpn_hashtable_remove(&device->indices, &peer->index[i].node);

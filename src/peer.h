@@ -116,8 +116,6 @@ enum {
 	PEER_EPHEMERAL
 };
 
-#define PEER_MAX_ALLOWEDIPS 32
-
 /* indices a peer is reachable by: its pending handshake and its prev, curr and next sessions */
 #define PEER_MAX_INDICES 4
 
@@ -132,9 +130,10 @@ typedef struct chipvpn_peer {
 	/* device the peer was added to, NULL while it has none */
 	chipvpn_device_t *device;
 
-	/* entries in the lookup tables of the device */
+	/* entries in the lookup tables of the device, allowedips lists the networks the peer owns in its trie */
 	chipvpn_hashtable_node_t pubkey;
 	chipvpn_peer_index_t index[PEER_MAX_INDICES];
+	chipvpn_trie_node_t *allowedips;
 
 	/* handshake and ephemerals */
 	chipvpn_noise_handshake_t handshake;
@@ -150,8 +149,6 @@ typedef struct chipvpn_peer {
 	/* config */
 	struct {
 		chipvpn_address_t endpoint;
-		chipvpn_address_t allow[PEER_MAX_ALLOWEDIPS];
-		size_t allow_size;
 		uint8_t static_public[CURVE25519_KEY_SIZE];
 		uint8_t psk[BLAKE2S_HASH_SIZE];
 		uint32_t keepalive;
@@ -196,8 +193,6 @@ bool                    chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvp
 bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc);
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
-
-bool                    chipvpn_peer_allowip_match(chipvpn_peer_t *peer, chipvpn_address_t *address);
 
 bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix);
 bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);

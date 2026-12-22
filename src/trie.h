@@ -19,9 +19,13 @@ extern "C"
 typedef struct chipvpn_trie_node {
 	struct chipvpn_trie_node *child[2];
 	void *value;
+	/* next node with the same owner, see chipvpn_trie_insert() */
+	struct chipvpn_trie_node *next_owned;
 	/* network as a 128 bit big endian number, ipv4 in the top 32 bits, bits past prefix are zero */
 	uint64_t key[2];
 	uint8_t prefix;
+	/* 32 for ipv4, 128 for ipv6 */
+	uint8_t bits;
 } chipvpn_trie_node_t;
 
 typedef struct {
@@ -29,8 +33,8 @@ typedef struct {
 	chipvpn_trie_node_t *root6;
 } chipvpn_trie_t;
 
-bool        chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value);
-void        chipvpn_trie_remove(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value);
+bool        chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value, chipvpn_trie_node_t **owned);
+void        chipvpn_trie_remove(chipvpn_trie_t *trie, chipvpn_trie_node_t **owned);
 void       *chipvpn_trie_lookup(chipvpn_trie_t *trie, const chipvpn_address_t *address);
 void        chipvpn_trie_cleanup(chipvpn_trie_t *trie);
 

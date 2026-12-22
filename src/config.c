@@ -458,7 +458,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				entry.prefix = (uint8_t)prefix;
-				chipvpn_trie_insert(&peer->firewall_inbound, &entry, peer);
+				chipvpn_trie_insert(&peer->firewall_inbound, &entry, peer, NULL);
 				continue;
 			}
 
@@ -485,7 +485,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				entry.prefix = (uint8_t)prefix;
-				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer);
+				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer, NULL);
 				continue;
 			}
 

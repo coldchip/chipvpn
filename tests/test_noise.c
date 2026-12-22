@@ -470,7 +470,7 @@ static void test_device_routing_and_peer_tables(void) {
 	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, other));
 	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, twin));
 
-	/* the longest allowed ip routes, and a peer may only send from addresses routed to it */
+	/* the longest allowed ip wins, so only other may send from 10.99.1.5 */
 	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.0", 16));
 	TEST_ASSERT(chipvpn_peer_add_allowip(other, "10.99.1.0", 24));
 
@@ -479,8 +479,11 @@ static void test_device_routing_and_peer_tables(void) {
 	TEST_ASSERT(chipvpn_address_set_ip(&outer, "10.99.2.5"));
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &inner) == other);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &outer) == fx.p_on_s);
-	TEST_ASSERT(chipvpn_peer_allowip_match(other, &inner));
-	TEST_ASSERT(!chipvpn_peer_allowip_match(fx.p_on_s, &inner));
+
+	/* a peer that is not on a device has no allowed ips to add to */
+	chipvpn_peer_t *loose = chipvpn_peer_create();
+	TEST_ASSERT(loose && !chipvpn_peer_add_allowip(loose, "10.99.3.0", 24));
+	chipvpn_peer_free(loose);
 
 	/* of two peers with the same public key the older one is found */
 	char key_b64[64] = {0};

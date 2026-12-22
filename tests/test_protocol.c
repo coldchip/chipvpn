@@ -181,13 +181,19 @@ static void test_config_command_device_peer_and_remove(void) {
 	TEST_ASSERT(peer != NULL);
 	TEST_ASSERT(peer->type == PEER_EPHEMERAL);
 	TEST_ASSERT(peer->config.endpoint.port == 51820);
-	TEST_ASSERT(peer->config.allow_size == 2);
 	TEST_ASSERT(memcmp(peer->config.psk, psk, 32) == 0);
 
-	/* remove:<pubkey> removes and frees the peer */
+	/* both allowed ips route to the peer */
+	chipvpn_address_t v4 = {0}, v6 = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&v4, "10.8.0.2") && chipvpn_address_set_ip(&v6, "fd00::2"));
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v4) == peer);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v6) == peer);
+
+	/* remove:<pubkey> removes and frees the peer, and takes its allowed ips with it */
 	snprintf(cfg, sizeof(cfg), "remove:%s\n", peer_pub_b64);
 	chipvpn_config_command(&n.vpn, cfg);
 	TEST_ASSERT(chipvpn_list_empty(&n.vpn.device.peers));
+	TEST_ASSERT(n.vpn.device.allowedips.root4 == NULL && n.vpn.device.allowedips.root6 == NULL);
 
 	node_cleanup(&n);
 }

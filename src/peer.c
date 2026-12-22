@@ -147,38 +147,18 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 	return true;
 }
 
-/* cryptokey routing, the peer may only send from addresses that the device routes back to it */
-bool chipvpn_peer_allowip_match(chipvpn_peer_t *peer, chipvpn_address_t *address) {
-	return peer->device && chipvpn_device_lookup_peer_by_address(peer->device, address) == peer;
-}
-
+/* the peer must have been added to a device, the network goes into the device's allowed ips */
 bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix) {
-	size_t i = peer->config.allow_size;
+	chipvpn_address_t network = {0};
 
-	if(i >= PEER_MAX_ALLOWEDIPS) {
+	if(!peer->device || !chipvpn_address_set_ip(&network, address)) {
 		return false;
 	}
 
-	if(!chipvpn_address_set_ip(&peer->config.allow[i], address)) {
-		return false;
-	}
+	network.prefix = prefix;
 
-	if(
-		(peer->config.allow[i].type == CHIPVPN_ADDRESS_IPV6 && prefix > 128) ||
-		(peer->config.allow[i].type == CHIPVPN_ADDRESS_IPV4 && prefix > 32)
-	) {
-		return false;
-	}
-
-	peer->config.allow[i].prefix = prefix;
-
-	if(peer->device && !chipvpn_trie_insert(&peer->device->allowedips, &peer->config.allow[i], peer)) {
-		return false;
-	}
-
-	peer->config.allow_size++;
-
-	return true;
+	/* refused when the prefix is longer than the address */
+	return chipvpn_trie_insert(&peer->device->allowedips, &network, peer, &peer->allowedips);
 }
 
 bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port) {
