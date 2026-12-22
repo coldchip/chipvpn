@@ -205,14 +205,15 @@ static void test_hashtable_growth_and_order(void) {
 
 	for(int i = 0; i < 1000; i++) {
 		items[i].id = i;
-		TEST_ASSERT(chipvpn_hashtable_insert(&table, &items[i].node, (uint32_t)(i % 10)));
+		TEST_ASSERT(chipvpn_hashtable_insert(&table, &items[i].node, (uint32_t)(i % 10), &items[i]));
 	}
 	TEST_ASSERT(table.count == 1000 && table.size >= 1000);
 
-	/* nodes with the same hash come back oldest first, also after the table grew */
+	/* nodes with the same hash come back oldest first with their values, also after the table grew */
 	int last = -1, found = 0;
 	for(chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&table, 7); node; node = chipvpn_hashtable_next(node)) {
-		hash_item_t *item = CONTAINER_OF(node, hash_item_t, node);
+		hash_item_t *item = node->value;
+		TEST_ASSERT(&item->node == node);
 		TEST_ASSERT(item->id % 10 == 7 && item->id > last);
 		last = item->id;
 		found++;

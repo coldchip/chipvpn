@@ -104,7 +104,7 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
 	chipvpn_trie_remove(&device->allowedips, &peer->allowedips);
 
 	for(size_t i = 0; i < PEER_MAX_INDICES; i++) {
-		chipvpn_hashtable_remove(&device->indices, &peer->index[i].node);
+		chipvpn_hashtable_remove(&device->indices, &peer->index[i]);
 	}
 
 	chipvpn_hashtable_remove(&device->pubkeys, &peer->pubkey);
@@ -137,14 +137,13 @@ bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	/* refile only a changed key, so the peer stays behind older peers with the same key */
 	if(!chipvpn_hashtable_linked(&peer->pubkey) || peer->pubkey.hash != hash) {
 		chipvpn_hashtable_remove(&device->pubkeys, &peer->pubkey);
-		success = chipvpn_hashtable_insert(&device->pubkeys, &peer->pubkey, hash);
+		success = chipvpn_hashtable_insert(&device->pubkeys, &peer->pubkey, hash, peer);
 	}
 
 	for(size_t i = 0; i < PEER_MAX_INDICES; i++) {
-		chipvpn_hashtable_remove(&device->indices, &peer->index[i].node);
-		peer->index[i].peer = peer;
+		chipvpn_hashtable_remove(&device->indices, &peer->index[i]);
 
-		if(index[i] != 0U && !chipvpn_hashtable_insert(&device->indices, &peer->index[i].node, index[i])) {
+		if(index[i] != 0U && !chipvpn_hashtable_insert(&device->indices, &peer->index[i], index[i], peer)) {
 			success = false;
 		}
 	}
@@ -176,7 +175,7 @@ uint32_t chipvpn_device_generate_index(chipvpn_device_t *device) {
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_pubkey(chipvpn_device_t *device, const uint8_t *public) {
 	for(chipvpn_hashtable_node_t *n = chipvpn_hashtable_lookup(&device->pubkeys, chipvpn_device_pubkey_hash(device, public)); n; n = chipvpn_hashtable_next(n)) {
-		chipvpn_peer_t *peer = CONTAINER_OF(n, chipvpn_peer_t, pubkey);
+		chipvpn_peer_t *peer = n->value;
 
 		if(chipvpn_secure_memcmp(public, peer->static_public, sizeof(peer->static_public)) == 0) {
 			return peer;
@@ -192,7 +191,7 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_address(chipvpn_device_t *device, 
 /* the peer that index was filed for, the index may be its handshake, one of its sessions or neither anymore */
 static chipvpn_peer_t *chipvpn_device_lookup_peer_by_index(chipvpn_device_t *device, uint32_t index) {
 	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->indices, index);
-	return node ? CONTAINER_OF(node, chipvpn_peer_index_t, node)->peer : NULL;
+	return node ? node->value : NULL;
 }
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device, uint32_t session_id) {

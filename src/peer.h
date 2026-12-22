@@ -119,11 +119,6 @@ enum {
 /* indices a peer is reachable by: its pending handshake and its prev, curr and next sessions */
 #define PEER_MAX_INDICES 4
 
-typedef struct {
-	chipvpn_hashtable_node_t node;
-	chipvpn_peer_t *peer;
-} chipvpn_peer_index_t;
-
 typedef struct chipvpn_peer {
 	chipvpn_list_node_t node;
 
@@ -132,7 +127,7 @@ typedef struct chipvpn_peer {
 
 	/* entries in the lookup tables of the device, allowedips lists the networks the peer owns in its trie */
 	chipvpn_hashtable_node_t pubkey;
-	chipvpn_peer_index_t index[PEER_MAX_INDICES];
+	chipvpn_hashtable_node_t index[PEER_MAX_INDICES];
 	chipvpn_trie_node_t *allowedips;
 
 	/* handshake and ephemerals */

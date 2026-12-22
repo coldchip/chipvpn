@@ -35,13 +35,14 @@ static bool chipvpn_hashtable_resize(chipvpn_hashtable_t *table, size_t size) {
 	return true;
 }
 
-bool chipvpn_hashtable_insert(chipvpn_hashtable_t *table, chipvpn_hashtable_node_t *node, uint32_t hash) {
+bool chipvpn_hashtable_insert(chipvpn_hashtable_t *table, chipvpn_hashtable_node_t *node, uint32_t hash, void *value) {
 	/* failing to grow a table that already has buckets only makes its chains longer */
 	if(table->count >= table->size && !chipvpn_hashtable_resize(table, table->size ? table->size * 2 : CHIPVPN_HASHTABLE_MIN_SIZE) && !table->size) {
 		return false;
 	}
 
-	node->hash = hash;
+	node->hash  = hash;
+	node->value = value;
 	chipvpn_hashtable_link(&table->buckets[hash & (table->size - 1)], node);
 	table->count++;
 	return true;

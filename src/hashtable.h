@@ -12,14 +12,16 @@ extern "C"
 
 /*
  * intrusive hashtable in the style of the kernel's hlist: nodes are embedded in the objects they index,
- * so inserting and removing never allocate. a zeroed table is empty and valid, buckets are allocated on the
- * first insert, doubled whenever there are more nodes than buckets and freed once the table is empty again.
- * chains keep insertion order, so of several nodes with an equal key the oldest is found first.
+ * so inserting and removing never allocate, and each node carries its value, so it can sit anywhere in them.
+ * a zeroed table is empty and valid, buckets are allocated on the first insert, doubled whenever there are
+ * more nodes than buckets and freed once the table is empty again. chains keep insertion order, so of
+ * several nodes with an equal key the oldest is found first.
  */
 
 typedef struct chipvpn_hashtable_node {
 	struct chipvpn_hashtable_node  *next;
 	struct chipvpn_hashtable_node **pprev;
+	void *value;
 	uint32_t hash;
 } chipvpn_hashtable_node_t;
 
@@ -29,7 +31,7 @@ typedef struct {
 	size_t count;
 } chipvpn_hashtable_t;
 
-bool                        chipvpn_hashtable_insert(chipvpn_hashtable_t *table, chipvpn_hashtable_node_t *node, uint32_t hash);
+bool                        chipvpn_hashtable_insert(chipvpn_hashtable_t *table, chipvpn_hashtable_node_t *node, uint32_t hash, void *value);
 void                        chipvpn_hashtable_remove(chipvpn_hashtable_t *table, chipvpn_hashtable_node_t *node);
 chipvpn_hashtable_node_t   *chipvpn_hashtable_lookup(chipvpn_hashtable_t *table, uint32_t hash);
 chipvpn_hashtable_node_t   *chipvpn_hashtable_next(chipvpn_hashtable_node_t *node);
