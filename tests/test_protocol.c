@@ -40,7 +40,8 @@ static void node_init(userspace_node_t *n) {
 
 static void node_cleanup(userspace_node_t *n) {
 	while(!chipvpn_list_empty(&n->vpn.device.peers)) {
-		chipvpn_peer_t *p = (chipvpn_peer_t *)chipvpn_list_remove(chipvpn_list_begin(&n->vpn.device.peers));
+		chipvpn_peer_t *p = (chipvpn_peer_t *)chipvpn_list_front(&n->vpn.device.peers);
+		chipvpn_device_remove_peer(&n->vpn.device, p);
 		chipvpn_peer_free(p);
 	}
 	free(n->vpn.device.postup);

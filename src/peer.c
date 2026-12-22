@@ -157,14 +157,9 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 	return true;
 }
 
+/* cryptokey routing, the peer may only send from addresses that the device routes back to it */
 bool chipvpn_peer_allowip_match(chipvpn_peer_t *peer, chipvpn_address_t *address) {
-	for(size_t i = 0; i < peer->config.allow_size; i++) {
-		if(chipvpn_address_network_match(&peer->config.allow[i], address)) {
-			return true;
-		}
-	}
-
-	return false;
+	return peer->device && chipvpn_device_lookup_peer_by_address(peer->device, address) == peer;
 }
 
 bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix) {
@@ -187,6 +182,10 @@ bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t
 
 	peer->config.allow[i].prefix = prefix;
 
+	if(peer->device && !chipvpn_trie_insert(&peer->device->allowedips, &peer->config.allow[i], peer)) {
+		return false;
+	}
+
 	peer->config.allow_size++;
 
 	return true;
@@ -206,7 +205,12 @@ bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key) {
 		return false;
 	}
 
-	return b64_decode((const uint8_t*)key, strlen(key), peer->config.static_public) == CURVE25519_KEY_SIZE;
+	if(b64_decode((const uint8_t*)key, strlen(key), peer->config.static_public) != CURVE25519_KEY_SIZE) {
+		return false;
+	}
+
+	/* file the peer under its new key */
+	return !peer->device || chipvpn_device_index_peer(peer->device, peer);
 }
 
 bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {

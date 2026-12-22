@@ -9,6 +9,8 @@
 #include "packet.h"
 #include "address.h"
 #include "firewall.h"
+#include "hashtable.h"
+#include "trie.h"
 #include "queue.h"
 #include "peer.h"
 #include "list.h"
@@ -145,13 +147,113 @@ static void test_address_cidr_and_firewall(void) {
 	/* cross-family mismatch */
 	TEST_ASSERT(!chipvpn_address_network_match(&net4, &v6_in));
 
-	chipvpn_list_t fw;
+	chipvpn_firewall_t fw;
 	TEST_ASSERT(chipvpn_firewall_init(&fw));
 	net4.prefix = 16;
 	TEST_ASSERT(chipvpn_firewall_insert(&fw, &net4));
 	TEST_ASSERT(chipvpn_firewall_match(&fw, &ip_in));
 	TEST_ASSERT(!chipvpn_firewall_match(&fw, &ip_out));
 	chipvpn_firewall_cleanup(&fw);
+}
+
+static chipvpn_address_t net(const char *ip, uint8_t prefix) {
+	chipvpn_address_t address = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&address, ip));
+	address.prefix = prefix;
+	return address;
+}
+
+static void *trie_lookup(chipvpn_trie_t *trie, const char *ip) {
+	chipvpn_address_t address = net(ip, 0);
+	return chipvpn_trie_lookup(trie, &address);
+}
+
+static void test_trie_longest_prefix_match(void) {
+	chipvpn_trie_t trie = {0};
+	int a, b, c, d;
+
+	/* overlapping networks inserted in any order, the longest one that contains the address wins */
+	chipvpn_address_t n24 = net("10.1.2.0", 24), n0 = net("0.0.0.0", 0), n8 = net("10.0.0.0", 8), n32 = net("10.1.2.3", 32);
+	TEST_ASSERT(chipvpn_trie_insert(&trie, &n24, &c));
+	TEST_ASSERT(chipvpn_trie_insert(&trie, &n0,  &a));
+	TEST_ASSERT(chipvpn_trie_insert(&trie, &n8,  &b));
+	TEST_ASSERT(chipvpn_trie_insert(&trie, &n32, &d));
+	TEST_ASSERT(trie_lookup(&trie, "10.1.2.3") == &d);
+	TEST_ASSERT(trie_lookup(&trie, "10.1.2.4") == &c);
+	TEST_ASSERT(trie_lookup(&trie, "10.9.9.9") == &b);
+	TEST_ASSERT(trie_lookup(&trie, "192.168.1.1") == &a);
+	TEST_ASSERT(trie_lookup(&trie, "fd00::1") == NULL);
+
+	/* host bits are ignored, and a network that is already there keeps its first owner */
+	chipvpn_address_t n24_host = net("10.1.2.77", 24);
+	TEST_ASSERT(chipvpn_trie_insert(&trie, &n24_host, &a));
+	TEST_ASSERT(trie_lookup(&trie, "10.1.2.4") == &c);
+
+	/* only the owner removes a network, which uncovers the next longest one */
+	chipvpn_trie_remove(&trie, &n24, &a);
+	TEST_ASSERT(trie_lookup(&trie, "10.1.2.4") == &c);
+	chipvpn_trie_remove(&trie, &n24, &c);
+	TEST_ASSERT(trie_lookup(&trie, "10.1.2.4") == &b);
+	TEST_ASSERT(trie_lookup(&trie, "10.1.2.3") == &d);
+
+	/* ipv6 has its own root, including prefixes that end inside a byte */
+	chipvpn_address_t n68 = net("fd00:1234:5678:9abc:8000::", 68), n6 = net("::", 0);
+	TEST_ASSERT(chipvpn_trie_insert(&trie, &n68, &c));
+	TEST_ASSERT(chipvpn_trie_insert(&trie, &n6, &d));
+	TEST_ASSERT(trie_lookup(&trie, "fd00:1234:5678:9abc:8fff::1") == &c);
+	TEST_ASSERT(trie_lookup(&trie, "fd00:1234:5678:9abc:9000::1") == &d);
+	TEST_ASSERT(trie_lookup(&trie, "10.9.9.9") == &b);
+
+	/* networks longer than the address, or without a value, are refused */
+	chipvpn_address_t n33 = net("10.0.0.0", 33);
+	TEST_ASSERT(!chipvpn_trie_insert(&trie, &n33, &a));
+	TEST_ASSERT(!chipvpn_trie_insert(&trie, &n8, NULL));
+
+	/* removing every network leaves nothing behind */
+	chipvpn_trie_remove(&trie, &n0,  &a);
+	chipvpn_trie_remove(&trie, &n8,  &b);
+	chipvpn_trie_remove(&trie, &n32, &d);
+	chipvpn_trie_remove(&trie, &n68, &c);
+	chipvpn_trie_remove(&trie, &n6,  &d);
+	TEST_ASSERT(trie.root4 == NULL && trie.root6 == NULL);
+	chipvpn_trie_cleanup(&trie);
+}
+
+typedef struct {
+	chipvpn_hashtable_node_t node;
+	int id;
+} hash_item_t;
+
+static void test_hashtable_growth_and_order(void) {
+	static hash_item_t items[1000];
+	chipvpn_hashtable_t table = {0};
+
+	for(int i = 0; i < 1000; i++) {
+		items[i].id = i;
+		TEST_ASSERT(chipvpn_hashtable_insert(&table, &items[i].node, (uint32_t)(i % 10)));
+	}
+	TEST_ASSERT(table.count == 1000 && table.size >= 1000);
+
+	/* nodes with the same hash come back oldest first, also after the table grew */
+	int last = -1, found = 0;
+	for(chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&table, 7); node; node = chipvpn_hashtable_next(node)) {
+		hash_item_t *item = CONTAINER_OF(node, hash_item_t, node);
+		TEST_ASSERT(item->id % 10 == 7 && item->id > last);
+		last = item->id;
+		found++;
+	}
+	TEST_ASSERT(found == 100);
+	TEST_ASSERT(chipvpn_hashtable_lookup(&table, 10) == NULL);
+
+	/* removing twice is harmless, and the buckets are freed once the table is empty */
+	chipvpn_hashtable_remove(&table, &items[0].node);
+	chipvpn_hashtable_remove(&table, &items[0].node);
+	TEST_ASSERT(table.count == 999);
+
+	for(int i = 0; i < 1000; i++) {
+		chipvpn_hashtable_remove(&table, &items[i].node);
+	}
+	TEST_ASSERT(table.count == 0 && table.buckets == NULL);
 }
 
 static void test_address_endpoint_and_formatting(void) {
@@ -274,6 +376,8 @@ int main(void) {
 	TEST_RUN(test_packet_padding_and_ip_parsing);
 	TEST_RUN(test_packet_edge_cases);
 	TEST_RUN(test_address_cidr_and_firewall);
+	TEST_RUN(test_trie_longest_prefix_match);
+	TEST_RUN(test_hashtable_growth_and_order);
 	TEST_RUN(test_address_endpoint_and_formatting);
 	TEST_RUN(test_queue_ring_and_scatter_gather);
 	TEST_RUN(test_list_and_util_helpers);

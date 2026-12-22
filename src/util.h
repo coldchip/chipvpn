@@ -15,6 +15,8 @@ extern "C"
 #define MIN(x, y) (((x) < (y)) ? (x) : (y))
 #define MAX(x, y) (((x) > (y)) ? (x) : (y))
 
+#define CONTAINER_OF(ptr, type, member) ((type *)((char *)(ptr) - offsetof(type, member)))
+
 #define GT(test, a) (test > a)
 #define LT(test, a) (test < a)
 #define GTEQ(test, a) (test >= a)

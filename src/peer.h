@@ -20,6 +20,8 @@ extern "C"
 #include "blake2s.h"
 #include "noise.h"
 #include "util.h"
+#include "hashtable.h"
+#include "firewall.h"
 
 /* peer timers (wireguard compliant) */
 #define CHIPVPN_KEEPALIVE_TIMEOUT    10000ULL
@@ -116,8 +118,23 @@ enum {
 
 #define PEER_MAX_ALLOWEDIPS 32
 
+/* indices a peer is reachable by: its pending handshake and its prev, curr and next sessions */
+#define PEER_MAX_INDICES 4
+
+typedef struct {
+	chipvpn_hashtable_node_t node;
+	chipvpn_peer_t *peer;
+} chipvpn_peer_index_t;
+
 typedef struct chipvpn_peer {
 	chipvpn_list_node_t node;
+
+	/* device the peer was added to, NULL while it has none */
+	chipvpn_device_t *device;
+
+	/* entries in the lookup tables of the device */
+	chipvpn_hashtable_node_t pubkey;
+	chipvpn_peer_index_t index[PEER_MAX_INDICES];
 
 	/* handshake and ephemerals */
 	chipvpn_noise_handshake_t handshake;
@@ -141,8 +158,8 @@ typedef struct chipvpn_peer {
 	} config;
 
 	/* firewall */
-	chipvpn_list_t firewall_inbound;
-	chipvpn_list_t firewall_outbound;
+	chipvpn_firewall_t firewall_inbound;
+	chipvpn_firewall_t firewall_outbound;
 
 	/* states and timers */
 	/* peer type, permanent or ephemeral */
@@ -180,7 +197,7 @@ bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
 
-bool                    chipvpn_peer_allowip_match( chipvpn_peer_t *peer, chipvpn_address_t *address);
+bool                    chipvpn_peer_allowip_match(chipvpn_peer_t *peer, chipvpn_address_t *address);
 
 bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix);
 bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);

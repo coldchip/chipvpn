@@ -44,7 +44,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
-				chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), peer);
+				if(!chipvpn_device_add_peer(&vpn->device, peer)) {
+					chipvpn_peer_free(peer);
+					LOG_FATAL("failed to add peer");
+					return;
+				}
 
 				uint64_t now = chipvpn_get_tick();
 				peer->last_ipc_tx = now;
@@ -81,7 +85,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				continue;
 			}
 
-			chipvpn_list_remove(&peer->node);
+			chipvpn_device_remove_peer(&vpn->device, peer);
 			chipvpn_peer_free(peer);
 			continue;
 		}

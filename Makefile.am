@@ -16,6 +16,7 @@ LIB_SOURCES = \
 	src/curve25519.c \
 	src/device.c \
 	src/firewall.c \
+	src/hashtable.c \
 	src/ipc.c \
 	src/list.c \
 	src/log.c \
@@ -25,6 +26,7 @@ LIB_SOURCES = \
 	src/poly1305.c \
 	src/queue.c \
 	src/ratelimit.c \
+	src/trie.c \
 	src/udp.c \
 	src/util.c
 

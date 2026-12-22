@@ -82,8 +82,8 @@ static void fixture_init(handshake_fixture_t *fx) {
 	TEST_ASSERT(chipvpn_peer_set_public_key(fx->p_on_c, s_pub_b64));
 	TEST_ASSERT(chipvpn_peer_set_public_key(fx->p_on_s, c_pub_b64));
 
-	chipvpn_list_insert(chipvpn_list_end(&fx->c_dev.peers), fx->p_on_c);
-	chipvpn_list_insert(chipvpn_list_end(&fx->s_dev.peers), fx->p_on_s);
+	TEST_ASSERT(chipvpn_device_add_peer(&fx->c_dev, fx->p_on_c));
+	TEST_ASSERT(chipvpn_device_add_peer(&fx->s_dev, fx->p_on_s));
 
 	TEST_ASSERT(chipvpn_address_set_ip(&fx->c_addr, "198.51.100.2"));
 	fx->c_addr.port = 41234;
@@ -92,6 +92,8 @@ static void fixture_init(handshake_fixture_t *fx) {
 }
 
 static void fixture_cleanup(handshake_fixture_t *fx) {
+	chipvpn_device_remove_peer(&fx->c_dev, fx->p_on_c);
+	chipvpn_device_remove_peer(&fx->s_dev, fx->p_on_s);
 	chipvpn_peer_free(fx->p_on_c);
 	chipvpn_peer_free(fx->p_on_s);
 	chipvpn_ratelimit_cleanup(&fx->c_dev.ratelimit);
@@ -151,7 +153,7 @@ static void test_unknown_peer_lookup_outputs_pubkey(void) {
 	handshake_fixture_t fx;
 	fixture_init(&fx);
 
-	chipvpn_list_remove(&fx.p_on_s->node);
+	chipvpn_device_remove_peer(&fx.s_dev, fx.p_on_s);
 
 	chipvpn_packet_auth_t auth;
 	uint8_t extracted_pub[CURVE25519_KEY_SIZE] = {0};
@@ -391,6 +393,9 @@ static void test_session_rotation_prev_current_next(void) {
 	fx.p_on_s->keyring.next.last_created = mock_tick;
 	fx.p_on_s->keyring.next.inbound.id   = 202U;
 
+	/* indices set by hand must be filed, as chipvpn_noise_produce_connect/reply() do for new ones */
+	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s));
+
 	/* all three slots lookup properly before & after promotion */
 	chipvpn_noise_session_t *found = NULL;
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 101U) == fx.p_on_s && found == &fx.p_on_s->keyring.curr);
@@ -455,6 +460,76 @@ static void test_device_index_generation_and_lookups(void) {
 	fixture_cleanup(&fx);
 }
 
+static void test_device_routing_and_peer_tables(void) {
+	handshake_fixture_t fx;
+	fixture_init(&fx);
+
+	chipvpn_peer_t *other = chipvpn_peer_create();
+	chipvpn_peer_t *twin  = chipvpn_peer_create();
+	TEST_ASSERT(other && twin);
+	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, other));
+	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, twin));
+
+	/* the longest allowed ip routes, and a peer may only send from addresses routed to it */
+	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.0", 16));
+	TEST_ASSERT(chipvpn_peer_add_allowip(other, "10.99.1.0", 24));
+
+	chipvpn_address_t inner = {0}, outer = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&inner, "10.99.1.5"));
+	TEST_ASSERT(chipvpn_address_set_ip(&outer, "10.99.2.5"));
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &inner) == other);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &outer) == fx.p_on_s);
+	TEST_ASSERT(chipvpn_peer_allowip_match(other, &inner));
+	TEST_ASSERT(!chipvpn_peer_allowip_match(fx.p_on_s, &inner));
+
+	/* of two peers with the same public key the older one is found */
+	char key_b64[64] = {0};
+	b64_encode(fx.c_dev.static_public, CURVE25519_KEY_SIZE, (uint8_t *)key_b64);
+	TEST_ASSERT(chipvpn_peer_set_public_key(twin, key_b64));
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == fx.p_on_s);
+
+	/* a session index stays reachable as it moves from the handshake to the next and current session */
+	chipvpn_packet_auth_t auth;
+	chipvpn_packet_auth_reply_t reply;
+	chipvpn_noise_session_t *found = NULL;
+	TEST_ASSERT(produce_connect(&fx.c_dev, fx.p_on_c, &auth) == CHIPVPN_NOISE_OK);
+	TEST_ASSERT(chipvpn_noise_consume_connect(&fx.s_dev, NULL, &auth, NULL) == CHIPVPN_NOISE_OK);
+	TEST_ASSERT(produce_reply(&fx.s_dev, fx.p_on_s, &reply) == CHIPVPN_NOISE_OK);
+
+	uint32_t index = fx.p_on_s->handshake.inbound_id;
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_handshake(&fx.s_dev, index) == fx.p_on_s);
+
+	chipvpn_noise_derive_session(&fx.p_on_s->keyring, &fx.p_on_s->handshake, false);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_handshake(&fx.s_dev, index) == NULL);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, index) == fx.p_on_s && found == &fx.p_on_s->keyring.next);
+
+	TEST_ASSERT(chipvpn_noise_promote_session(&fx.p_on_s->keyring));
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, index) == fx.p_on_s && found == &fx.p_on_s->keyring.curr);
+
+	/* the index of an expired session stays reserved until the peer files a new handshake */
+	mock_tick += CHIPVPN_REJECT_AFTER_TIME;
+	chipvpn_noise_expire_session(&fx.p_on_s->keyring);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, index) == NULL);
+	TEST_ASSERT(chipvpn_hashtable_lookup(&fx.s_dev.indices, index) != NULL);
+
+	TEST_ASSERT(produce_connect(&fx.s_dev, fx.p_on_s, &auth) == CHIPVPN_NOISE_OK);
+	TEST_ASSERT(chipvpn_hashtable_lookup(&fx.s_dev.indices, index) == NULL);
+
+	/* a removed peer is gone from every lookup, and the younger twin takes over its key */
+	chipvpn_device_remove_peer(&fx.s_dev, fx.p_on_s);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == twin);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &outer) == NULL);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_handshake(&fx.s_dev, fx.p_on_s->handshake.inbound_id) == NULL);
+
+	chipvpn_device_remove_peer(&fx.s_dev, other);
+	chipvpn_device_remove_peer(&fx.s_dev, twin);
+	TEST_ASSERT(fx.s_dev.pubkeys.count == 0 && fx.s_dev.indices.count == 0 && fx.s_dev.allowedips.root4 == NULL);
+	chipvpn_peer_free(other);
+	chipvpn_peer_free(twin);
+
+	fixture_cleanup(&fx);
+}
+
 static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	chipvpn_peer_t *ephem = chipvpn_peer_create();
 	ephem->type        = PEER_EPHEMERAL;
@@ -506,6 +581,7 @@ int main(void) {
 	TEST_RUN(test_session_rotation_prev_current_next);
 	TEST_RUN(test_simultaneous_initiation_glare);
 	TEST_RUN(test_device_index_generation_and_lookups);
+	TEST_RUN(test_device_routing_and_peer_tables);
 	TEST_RUN(test_peer_ack_keepalive_rekey_and_ephemeral_expiry);
 	TEST_SUMMARY("test_noise");
 	return 0;
