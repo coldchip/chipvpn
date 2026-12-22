@@ -1,10 +1,8 @@
 #include "peer.h"
-#include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
 #include <endian.h>
-#include <netinet/in.h>
 #include "udp.h"
 #include "packet.h"
 #include "device.h"
@@ -149,70 +147,26 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 	return true;
 }
 
-/* ip/prefix with the ipv6 address optionally in brackets, 10.0.0.0/8 or [fd00::]/8, the prefix must fit the address */
-static bool chipvpn_peer_parse_network(chipvpn_address_t *network, const char *value) {
-	char ip[INET6_ADDRSTRLEN];
-	int  prefix;
-
-	if(sscanf(value, "[%45[^]]]/%i", ip, &prefix) != 2 && sscanf(value, "%45[^/]/%i", ip, &prefix) != 2) {
-		return false;
-	}
-
-	if(!chipvpn_address_set_ip(network, ip) || prefix < 0 || prefix > (network->type == CHIPVPN_ADDRESS_IPV6 ? 128 : 32)) {
-		return false;
-	}
-
-	network->prefix = (uint8_t)prefix;
-	return true;
-}
-
 /* the peer must have been added to a device, the network goes into the device's allowed ips */
-bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *network) {
-	chipvpn_address_t address = {0};
+bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix) {
+	chipvpn_address_t network = {0};
 
-	if(!peer->device || !chipvpn_peer_parse_network(&address, network)) {
+	if(!peer->device || !chipvpn_address_set_ip(&network, address)) {
 		return false;
 	}
 
-	return chipvpn_trie_insert(&peer->device->allowedips, &address, peer, &peer->allowedips);
+	network.prefix = prefix;
+
+	/* refused when the prefix is longer than the address */
+	return chipvpn_trie_insert(&peer->device->allowedips, &network, peer, &peer->allowedips);
 }
 
-/* a network that packets from the peer may go to */
-bool chipvpn_peer_add_inbound(chipvpn_peer_t *peer, const char *network) {
-	chipvpn_address_t address = {0};
-
-	if(!chipvpn_peer_parse_network(&address, network)) {
+bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port) {
+	if(!chipvpn_address_set_ip(&peer->endpoint, address)) {
 		return false;
 	}
 
-	return chipvpn_trie_insert(&peer->firewall_inbound, &address, peer, NULL);
-}
-
-/* a network that packets to the peer may come from */
-bool chipvpn_peer_add_outbound(chipvpn_peer_t *peer, const char *network) {
-	chipvpn_address_t address = {0};
-
-	if(!chipvpn_peer_parse_network(&address, network)) {
-		return false;
-	}
-
-	return chipvpn_trie_insert(&peer->firewall_outbound, &address, peer, NULL);
-}
-
-/* ip:port with an ipv6 address in brackets, 192.0.2.1:51820 or [2001:db8::1]:51820, port 0 keeps the peer from initiating */
-bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *endpoint) {
-	char ip[INET6_ADDRSTRLEN];
-	int  port;
-
-	if(sscanf(endpoint, "[%45[^]]]:%i", ip, &port) != 2 && sscanf(endpoint, "%45[^:]:%i", ip, &port) != 2) {
-		return false;
-	}
-
-	if(port < 0 || port > 65535 || !chipvpn_address_set_ip(&peer->endpoint, ip)) {
-		return false;
-	}
-
-	peer->endpoint.port = (uint16_t)port;
+	peer->endpoint.port = port;
 	return true;
 }
 
