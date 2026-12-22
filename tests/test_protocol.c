@@ -180,8 +180,8 @@ static void test_config_command_device_peer_and_remove(void) {
 	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, peer_pub);
 	TEST_ASSERT(peer != NULL);
 	TEST_ASSERT(peer->type == PEER_EPHEMERAL);
-	TEST_ASSERT(peer->config.endpoint.port == 51820);
-	TEST_ASSERT(memcmp(peer->config.psk, psk, 32) == 0);
+	TEST_ASSERT(peer->endpoint.port == 51820);
+	TEST_ASSERT(memcmp(peer->psk, psk, 32) == 0);
 
 	/* both allowed ips route to the peer */
 	chipvpn_address_t v4 = {0}, v6 = {0};

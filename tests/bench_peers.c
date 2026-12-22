@@ -62,6 +62,7 @@ static long rss_kb(void) {
 typedef struct {
 	chipvpn_t        vpn;
 	chipvpn_peer_t **peers;
+	uint8_t        (*pubkey)[CURVE25519_KEY_SIZE];
 	uint64_t        *counter;
 	size_t           n;
 } bench_t;
@@ -90,17 +91,18 @@ static void bench_setup(bench_t *b, size_t n) {
 
 	b->n       = n;
 	b->peers   = calloc(n, sizeof(*b->peers));
+	b->pubkey  = calloc(n, sizeof(*b->pubkey));
 	b->counter = calloc(n, sizeof(*b->counter));
 
 	for(size_t i = 0; i < n; i++) {
-		uint8_t pub[CURVE25519_KEY_SIZE];
-		for(size_t k = 0; k < sizeof(pub); k += 8) {
+		uint8_t *pub = b->pubkey[i];
+		for(size_t k = 0; k < CURVE25519_KEY_SIZE; k += 8) {
 			uint64_t r = rnd();
 			memcpy(pub + k, &r, 8);
 		}
 
 		char b64[64] = {0};
-		b64_encode(pub, sizeof(pub), (uint8_t *)b64);
+		b64_encode(pub, CURVE25519_KEY_SIZE, (uint8_t *)b64);
 
 		uint32_t ip = peer_ip(i);
 		char cmd[512];
@@ -127,6 +129,7 @@ static void bench_setup(bench_t *b, size_t n) {
 static void bench_cleanup(bench_t *b) {
 	chipvpn_cleanup(&b->vpn);
 	free(b->peers);
+	free(b->pubkey);
 	free(b->counter);
 }
 
@@ -167,8 +170,8 @@ static double bench_address(bench_t *b) {
 static double bench_pubkey(bench_t *b) {
 	double ns;
 	TIMED(ns, {
-		chipvpn_peer_t *p = b->peers[rnd() % b->n];
-		check(chipvpn_device_lookup_peer_by_pubkey(&b->vpn.device, p->config.static_public) == p, "pubkey");
+		size_t i = rnd() % b->n;
+		check(chipvpn_device_lookup_peer_by_pubkey(&b->vpn.device, b->pubkey[i]) == b->peers[i], "pubkey");
 	});
 	return ns;
 }

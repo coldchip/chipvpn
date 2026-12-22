@@ -34,12 +34,12 @@ extern "C"
 #define PEER_NEXT_OVERDUE_TX(peer)  ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_OVERDUE_RX(peer)  ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
 #define PEER_NEXT_RETRY(peer)       ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
-#define PEER_NEXT_KEEPALIVE(peer)   ((peer)->last_transmission + (peer)->config.keepalive)
+#define PEER_NEXT_KEEPALIVE(peer)   ((peer)->last_transmission + (peer)->keepalive)
 #define PEER_NEXT_IPC_CONFIRM(peer) ((peer)->last_ipc_tx + CHIPVPN_IPC_INTERVAL)
 #define PEER_NEXT_IPC_EXPIRY(peer)  ((peer)->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY)
 
 /* base state predicates */
-#define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
+#define PEER_INITIATOR(peer) ((peer)->endpoint.port > 0U)
 
 /* sub-trigger predicates */
 #define PEER_OVERDUE_TX(peer) ( \
@@ -60,7 +60,7 @@ extern "C"
 )
 
 #define PEER_PERIODIC_KEEPALIVE(peer) ( \
-	(peer)->config.keepalive > 0U && \
+	(peer)->keepalive > 0U && \
 	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	GTEQ(chipvpn_get_tick(), PEER_NEXT_KEEPALIVE(peer)) \
 )
@@ -144,15 +144,16 @@ typedef struct chipvpn_peer {
 	/* session keyring */
 	chipvpn_noise_keyring_t keyring;
 
+	/* static public key, identifies the peer */
+	uint8_t static_public[CURVE25519_KEY_SIZE];
+	/* preshared key, all zero when not set */
+	uint8_t psk[BLAKE2S_HASH_SIZE];
+	/* configured endpoint, a set port makes the peer an initiator */
+	chipvpn_address_t endpoint;
+	/* address the peer was last seen at */
 	chipvpn_address_t address;
-
-	/* config */
-	struct {
-		chipvpn_address_t endpoint;
-		uint8_t static_public[CURVE25519_KEY_SIZE];
-		uint8_t psk[BLAKE2S_HASH_SIZE];
-		uint32_t keepalive;
-	} config;
+	/* persistent keepalive interval in ms, 0 when off */
+	uint32_t keepalive;
 
 	/* firewall, destinations allowed from the peer and sources allowed to it, every network maps to the peer itself */
 	chipvpn_trie_t firewall_inbound;

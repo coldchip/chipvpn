@@ -132,7 +132,7 @@ bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	};
 
 	bool     success = true;
-	uint32_t hash    = chipvpn_device_pubkey_hash(device, peer->config.static_public);
+	uint32_t hash    = chipvpn_device_pubkey_hash(device, peer->static_public);
 
 	/* refile only a changed key, so the peer stays behind older peers with the same key */
 	if(!chipvpn_hashtable_linked(&peer->pubkey) || peer->pubkey.hash != hash) {
@@ -178,7 +178,7 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_pubkey(chipvpn_device_t *device, c
 	for(chipvpn_hashtable_node_t *n = chipvpn_hashtable_lookup(&device->pubkeys, chipvpn_device_pubkey_hash(device, public)); n; n = chipvpn_hashtable_next(n)) {
 		chipvpn_peer_t *peer = CONTAINER_OF(n, chipvpn_peer_t, pubkey);
 
-		if(chipvpn_secure_memcmp(public, peer->config.static_public, sizeof(peer->config.static_public)) == 0) {
+		if(chipvpn_secure_memcmp(public, peer->static_public, sizeof(peer->static_public)) == 0) {
 			return peer;
 		}
 	}
@@ -271,7 +271,7 @@ static int chipvpn_device_dashboard_state(chipvpn_peer_t *peer) {
 }
 
 static void chipvpn_device_dashboard_endpoint(chipvpn_peer_t *peer, char *out, size_t size) {
-	chipvpn_address_t *ep = (peer->address.type != CHIPVPN_ADDRESS_NONE) ? &peer->address : &peer->config.endpoint;
+	chipvpn_address_t *ep = (peer->address.type != CHIPVPN_ADDRESS_NONE) ? &peer->address : &peer->endpoint;
 	const char *ip = chipvpn_address_to_char(ep);
 
 	switch(ep->type) {
@@ -303,7 +303,7 @@ static void chipvpn_device_dashboard_peer(size_t rank, chipvpn_peer_t *peer, uin
 	char rx[32];
 	char hs[32] = "-";
 
-	b64_encode(peer->config.static_public, CURVE25519_KEY_SIZE, (uint8_t *)b64);
+	b64_encode(peer->static_public, CURVE25519_KEY_SIZE, (uint8_t *)b64);
 	snprintf(key, sizeof(key), "%.6s..%.4s %s", b64, b64 + 40, type);
 
 	if(state == DASHBOARD_ONLINE) {

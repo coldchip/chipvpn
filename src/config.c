@@ -431,7 +431,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
-				peer->config.keepalive = (uint32_t)keepalive * 1000U;
+				peer->keepalive = (uint32_t)keepalive * 1000U;
 				continue;
 			}
 

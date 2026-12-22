@@ -117,7 +117,7 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 }
 
 bool chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc) {
-	if(!chipvpn_ipc_send_check(ipc, peer->config.static_public, peer->delta_tx, peer->delta_rx)) {
+	if(!chipvpn_ipc_send_check(ipc, peer->static_public, peer->delta_tx, peer->delta_rx)) {
 		return false;
 	}
 
@@ -162,11 +162,11 @@ bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t
 }
 
 bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port) {
-	if(!chipvpn_address_set_ip(&peer->config.endpoint, address)) {
+	if(!chipvpn_address_set_ip(&peer->endpoint, address)) {
 		return false;
 	}
 
-	peer->config.endpoint.port = port;
+	peer->endpoint.port = port;
 	return true;
 }
 
@@ -175,7 +175,7 @@ bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key) {
 		return false;
 	}
 
-	if(b64_decode((const uint8_t*)key, strlen(key), peer->config.static_public) != CURVE25519_KEY_SIZE) {
+	if(b64_decode((const uint8_t*)key, strlen(key), peer->static_public) != CURVE25519_KEY_SIZE) {
 		return false;
 	}
 
@@ -188,7 +188,7 @@ bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
 		return false;
 	}
 
-	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
+	return b64_decode((const uint8_t*)key, strlen(key), peer->psk) == BLAKE2S_HASH_SIZE;
 }
 
 void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
@@ -201,7 +201,7 @@ void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 			peer, 
 			device, 
 			udp, 
-			PEER_INITIATOR(peer) ? &peer->config.endpoint : &peer->address
+			PEER_INITIATOR(peer) ? &peer->endpoint : &peer->address
 		);
 	}
 

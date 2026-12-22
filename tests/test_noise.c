@@ -132,9 +132,9 @@ static void test_normal_handshake_and_psk(void) {
 	TEST_ASSERT(chipvpn_cookie_check_mac1(&fx.c_dev, &reply, sizeof(reply)));
 
 	/* wrong PSK on initiator must fail AUTH_REPLY AEAD */
-	fx.p_on_c->config.psk[0] ^= 0xFF;
+	fx.p_on_c->psk[0] ^= 0xFF;
 	TEST_ASSERT(chipvpn_noise_consume_reply(&fx.c_dev, &out, &reply) == CHIPVPN_NOISE_ERR_AEAD);
-	fx.p_on_c->config.psk[0] ^= 0xFF;
+	fx.p_on_c->psk[0] ^= 0xFF;
 
 	TEST_ASSERT(chipvpn_noise_consume_reply(&fx.c_dev, &out, &reply) == CHIPVPN_NOISE_OK);
 	chipvpn_noise_derive_session(&fx.p_on_c->keyring, &fx.p_on_c->handshake, true);
