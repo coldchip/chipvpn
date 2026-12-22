@@ -8,7 +8,6 @@
 #include "bitmap.h"
 #include "packet.h"
 #include "address.h"
-#include "firewall.h"
 #include "hashtable.h"
 #include "trie.h"
 #include "queue.h"
@@ -122,7 +121,7 @@ static void test_packet_edge_cases(void) {
 	TEST_ASSERT(!chipvpn_packet_parse_ip(buf, 0, NULL, NULL));
 }
 
-static void test_address_cidr_and_firewall(void) {
+static void test_address_cidr(void) {
 	chipvpn_address_t net4 = {0}, ip_in = {0}, ip_out = {0};
 	TEST_ASSERT(chipvpn_address_set_ip(&net4, "10.10.0.0"));
 	net4.prefix = 16;
@@ -146,14 +145,6 @@ static void test_address_cidr_and_firewall(void) {
 
 	/* cross-family mismatch */
 	TEST_ASSERT(!chipvpn_address_network_match(&net4, &v6_in));
-
-	chipvpn_firewall_t fw;
-	TEST_ASSERT(chipvpn_firewall_init(&fw));
-	net4.prefix = 16;
-	TEST_ASSERT(chipvpn_firewall_insert(&fw, &net4));
-	TEST_ASSERT(chipvpn_firewall_match(&fw, &ip_in));
-	TEST_ASSERT(!chipvpn_firewall_match(&fw, &ip_out));
-	chipvpn_firewall_cleanup(&fw);
 }
 
 static chipvpn_address_t net(const char *ip, uint8_t prefix) {
@@ -375,7 +366,7 @@ int main(void) {
 	TEST_RUN(test_bitmap_out_of_order_stress);
 	TEST_RUN(test_packet_padding_and_ip_parsing);
 	TEST_RUN(test_packet_edge_cases);
-	TEST_RUN(test_address_cidr_and_firewall);
+	TEST_RUN(test_address_cidr);
 	TEST_RUN(test_trie_longest_prefix_match);
 	TEST_RUN(test_hashtable_growth_and_order);
 	TEST_RUN(test_address_endpoint_and_formatting);

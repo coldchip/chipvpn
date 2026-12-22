@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include "log.h"
 #include "peer.h"
-#include "firewall.h"
+#include "trie.h"
 #include "device.h"
 #include "config.h"
 #include "base64.h"
@@ -458,7 +458,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				entry.prefix = (uint8_t)prefix;
-				chipvpn_firewall_insert(&peer->firewall_inbound, &entry);
+				chipvpn_trie_insert(&peer->firewall_inbound, &entry, peer);
 				continue;
 			}
 
@@ -485,7 +485,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				entry.prefix = (uint8_t)prefix;
-				chipvpn_firewall_insert(&peer->firewall_outbound, &entry);
+				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer);
 				continue;
 			}
 

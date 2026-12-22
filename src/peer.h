@@ -21,7 +21,7 @@ extern "C"
 #include "noise.h"
 #include "util.h"
 #include "hashtable.h"
-#include "firewall.h"
+#include "trie.h"
 
 /* peer timers (wireguard compliant) */
 #define CHIPVPN_KEEPALIVE_TIMEOUT    10000ULL
@@ -157,9 +157,9 @@ typedef struct chipvpn_peer {
 		uint32_t keepalive;
 	} config;
 
-	/* firewall */
-	chipvpn_firewall_t firewall_inbound;
-	chipvpn_firewall_t firewall_outbound;
+	/* firewall, destinations allowed from the peer and sources allowed to it, every network maps to the peer itself */
+	chipvpn_trie_t firewall_inbound;
+	chipvpn_trie_t firewall_outbound;
 
 	/* states and timers */
 	/* peer type, permanent or ephemeral */

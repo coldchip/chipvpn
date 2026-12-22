@@ -9,7 +9,7 @@
 #include "util.h"
 #include "log.h"
 #include "base64.h"
-#include "firewall.h"
+#include "trie.h"
 #include "noise.h"
 #include "cookie.h"
 #include "queue.h"
@@ -23,16 +23,6 @@ chipvpn_peer_t *chipvpn_peer_create() {
 	chipvpn_secure_zero(peer, sizeof(*peer));
 
 	peer->type = PEER_PERMANENT;
-
-	if(!chipvpn_firewall_init(&peer->firewall_inbound)) {
-		chipvpn_peer_free(peer);
-		return NULL;
-	}
-
-	if(!chipvpn_firewall_init(&peer->firewall_outbound)) {
-		chipvpn_peer_free(peer);
-		return NULL;
-	}
 
 	return peer;
 }
@@ -247,8 +237,8 @@ void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 }
 
 void chipvpn_peer_free(chipvpn_peer_t *peer) {
-	chipvpn_firewall_cleanup(&peer->firewall_inbound);
-	chipvpn_firewall_cleanup(&peer->firewall_outbound);
+	chipvpn_trie_cleanup(&peer->firewall_inbound);
+	chipvpn_trie_cleanup(&peer->firewall_outbound);
 
 	chipvpn_secure_zero(peer, sizeof(*peer));
 
