@@ -195,8 +195,10 @@ bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
 
-bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix);
-bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);
+bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *network);
+bool                    chipvpn_peer_add_inbound(chipvpn_peer_t *peer, const char *network);
+bool                    chipvpn_peer_add_outbound(chipvpn_peer_t *peer, const char *network);
+bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *endpoint);
 bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 

@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include "log.h"
 #include "peer.h"
-#include "trie.h"
 #include "device.h"
 #include "config.h"
 #include "base64.h"
@@ -357,40 +356,16 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			}
 
 			if(strcmp(key, "address") == 0) {
-				char address[128];
-				int port;
-				if(sscanf(value, "[%45[^]]]:%i", address, &port) != 2 && sscanf(value, "%45[^:]:%i", address, &port) != 2) {
-					LOG_FATAL("failed to parse peer address [%s]", value);
-					return;
-				}
-
-				if(port < 0 || port > 65535) {
-					LOG_FATAL("invalid peer port [%i]", port);
-					return;
-				}
-
-				if(!chipvpn_peer_set_endpoint(peer, address, (uint16_t)port)) {
-					LOG_FATAL("failed to set peer endpoint [%s]:%i", address, port);
+				if(!chipvpn_peer_set_endpoint(peer, value)) {
+					LOG_FATAL("failed to set peer address [%s]", value);
 					return;
 				}
 				continue;
 			}
 
 			if(strcmp(key, "allow") == 0) {
-				char address[128];
-				int prefix;
-				if(sscanf(value, "[%45[^]]]/%i", address, &prefix) != 2 && sscanf(value, "%45[^/]/%i", address, &prefix) != 2) {
-					LOG_FATAL("failed to parse peer allow [%s]", value);
-					return;
-				}
-
-				if(prefix < 0 || prefix > 128) {
-					LOG_FATAL("invalid peer allow prefix [%i] for [%s]", prefix, address);
-					return;
-				}
-
-				if(!chipvpn_peer_add_allowip(peer, address, (uint8_t)prefix)) {
-					LOG_FATAL("failed to add peer allow ip [%s]/%i", address, prefix);
+				if(!chipvpn_peer_add_allowip(peer, value)) {
+					LOG_FATAL("failed to add peer allow [%s]", value);
 					return;
 				}
 				continue;
@@ -436,56 +411,18 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			}
 
 			if(strcmp(key, "inbound") == 0) {
-				char address[128];
-				int prefix;
-				if(sscanf(value, "[%45[^]]]/%i", address, &prefix) != 2 && sscanf(value, "%45[^/]/%i", address, &prefix) != 2) {
-					LOG_FATAL("failed to parse peer inbound [%s]", value);
+				if(!chipvpn_peer_add_inbound(peer, value)) {
+					LOG_FATAL("failed to add peer inbound [%s]", value);
 					return;
 				}
-
-				chipvpn_address_t entry;
-				if(!chipvpn_address_set_ip(&entry, address)) {
-					LOG_FATAL("invalid peer inbound address [%s]", address);
-					return;
-				}
-
-				if(
-					(entry.type == CHIPVPN_ADDRESS_IPV6 && (prefix < 0 || prefix > 128)) ||
-					(entry.type == CHIPVPN_ADDRESS_IPV4 && (prefix < 0 || prefix > 32))
-				) {
-					LOG_FATAL("invalid peer inbound prefix [%i] for [%s]", prefix, address);
-					return;
-				}
-
-				entry.prefix = (uint8_t)prefix;
-				chipvpn_trie_insert(&peer->firewall_inbound, &entry, peer, NULL);
 				continue;
 			}
 
 			if(strcmp(key, "outbound") == 0) {
-				char address[128];
-				int prefix;
-				if(sscanf(value, "[%45[^]]]/%i", address, &prefix) != 2 && sscanf(value, "%45[^/]/%i", address, &prefix) != 2) {
-					LOG_FATAL("failed to parse peer outbound [%s]", value);
+				if(!chipvpn_peer_add_outbound(peer, value)) {
+					LOG_FATAL("failed to add peer outbound [%s]", value);
 					return;
 				}
-
-				chipvpn_address_t entry;
-				if(!chipvpn_address_set_ip(&entry, address)) {
-					LOG_FATAL("invalid peer outbound address [%s]", address);
-					return;
-				}
-
-				if(
-					(entry.type == CHIPVPN_ADDRESS_IPV6 && (prefix < 0 || prefix > 128)) ||
-					(entry.type == CHIPVPN_ADDRESS_IPV4 && (prefix < 0 || prefix > 32))
-				) {
-					LOG_FATAL("invalid peer outbound prefix [%i] for [%s]", prefix, address);
-					return;
-				}
-
-				entry.prefix = (uint8_t)prefix;
-				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer, NULL);
 				continue;
 			}
 

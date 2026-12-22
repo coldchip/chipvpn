@@ -442,7 +442,7 @@ static void test_device_index_generation_and_lookups(void) {
 	handshake_fixture_t fx;
 	fixture_init(&fx);
 
-	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.2", 32));
+	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.2/32"));
 
 	for(int i = 0; i < 32; i++) {
 		uint32_t idx = chipvpn_device_generate_index(&fx.s_dev);
@@ -471,8 +471,8 @@ static void test_device_routing_and_peer_tables(void) {
 	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, twin));
 
 	/* the longest allowed ip wins, so only other may send from 10.99.1.5 */
-	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.0", 16));
-	TEST_ASSERT(chipvpn_peer_add_allowip(other, "10.99.1.0", 24));
+	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.0/16"));
+	TEST_ASSERT(chipvpn_peer_add_allowip(other, "10.99.1.0/24"));
 
 	chipvpn_address_t inner = {0}, outer = {0};
 	TEST_ASSERT(chipvpn_address_set_ip(&inner, "10.99.1.5"));
@@ -482,7 +482,7 @@ static void test_device_routing_and_peer_tables(void) {
 
 	/* a peer that is not on a device has no allowed ips to add to */
 	chipvpn_peer_t *loose = chipvpn_peer_create();
-	TEST_ASSERT(loose && !chipvpn_peer_add_allowip(loose, "10.99.3.0", 24));
+	TEST_ASSERT(loose && !chipvpn_peer_add_allowip(loose, "10.99.3.0/24"));
 	chipvpn_peer_free(loose);
 
 	/* of two peers with the same public key the older one is found */
@@ -533,6 +533,51 @@ static void test_device_routing_and_peer_tables(void) {
 	fixture_cleanup(&fx);
 }
 
+static void test_peer_parses_endpoint_and_networks(void) {
+	handshake_fixture_t fx;
+	fixture_init(&fx);
+
+	chipvpn_peer_t *peer = fx.p_on_s;
+
+	/* endpoints are ip:port, an ipv6 address goes in brackets */
+	TEST_ASSERT(chipvpn_peer_set_endpoint(peer, "203.0.113.5:51820"));
+	TEST_ASSERT(peer->endpoint.type == CHIPVPN_ADDRESS_IPV4 && peer->endpoint.port == 51820);
+	TEST_ASSERT(chipvpn_peer_set_endpoint(peer, "[2001:db8::1]:4433"));
+	TEST_ASSERT(peer->endpoint.type == CHIPVPN_ADDRESS_IPV6 && peer->endpoint.port == 4433);
+
+	/* a refused endpoint leaves the previous one */
+	TEST_ASSERT(!chipvpn_peer_set_endpoint(peer, "203.0.113.5"));
+	TEST_ASSERT(!chipvpn_peer_set_endpoint(peer, "203.0.113.5:65536"));
+	TEST_ASSERT(!chipvpn_peer_set_endpoint(peer, "203.0.113.5:-1"));
+	TEST_ASSERT(!chipvpn_peer_set_endpoint(peer, "not-an-ip:51820"));
+	TEST_ASSERT(peer->endpoint.type == CHIPVPN_ADDRESS_IPV6 && peer->endpoint.port == 4433);
+
+	/* networks are ip/prefix, with or without brackets around an ipv6 address */
+	TEST_ASSERT(chipvpn_peer_add_allowip(peer, "10.99.0.0/16"));
+	TEST_ASSERT(chipvpn_peer_add_allowip(peer, "[fd00:99::]/64"));
+	TEST_ASSERT(chipvpn_peer_add_allowip(peer, "fd00:98::/64"));
+	TEST_ASSERT(chipvpn_peer_add_inbound(peer, "0.0.0.0/0"));
+	TEST_ASSERT(chipvpn_peer_add_outbound(peer, "[::]/0"));
+
+	/* the prefix must fit the address family */
+	TEST_ASSERT(!chipvpn_peer_add_allowip(peer, "10.99.0.0/33"));
+	TEST_ASSERT(!chipvpn_peer_add_allowip(peer, "[fd00::]/129"));
+	TEST_ASSERT(!chipvpn_peer_add_allowip(peer, "10.99.0.0/-1"));
+	TEST_ASSERT(!chipvpn_peer_add_inbound(peer, "10.99.0.0"));
+	TEST_ASSERT(!chipvpn_peer_add_outbound(peer, "not-an-ip/8"));
+
+	chipvpn_address_t v4 = {0}, v6 = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&v4, "10.99.7.7") && chipvpn_address_set_ip(&v6, "fd00:98::1"));
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &v4) == peer);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &v6) == peer);
+	TEST_ASSERT(chipvpn_trie_lookup(&peer->firewall_inbound, &v4) == peer);
+	TEST_ASSERT(chipvpn_trie_lookup(&peer->firewall_inbound, &v6) == NULL);
+	TEST_ASSERT(chipvpn_trie_lookup(&peer->firewall_outbound, &v6) == peer);
+	TEST_ASSERT(chipvpn_trie_lookup(&peer->firewall_outbound, &v4) == NULL);
+
+	fixture_cleanup(&fx);
+}
+
 static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	chipvpn_peer_t *ephem = chipvpn_peer_create();
 	ephem->type        = PEER_EPHEMERAL;
@@ -546,7 +591,7 @@ static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 
 	/* permanent initiator peer rekey & keepalive predicates */
 	chipvpn_peer_t *perm = chipvpn_peer_create();
-	TEST_ASSERT(chipvpn_peer_set_endpoint(perm, "203.0.113.5", 51820));
+	TEST_ASSERT(chipvpn_peer_set_endpoint(perm, "203.0.113.5:51820"));
 	TEST_ASSERT(PEER_INITIATOR(perm));
 	TEST_ASSERT(PEER_REKEY(perm));
 
@@ -585,6 +630,7 @@ int main(void) {
 	TEST_RUN(test_simultaneous_initiation_glare);
 	TEST_RUN(test_device_index_generation_and_lookups);
 	TEST_RUN(test_device_routing_and_peer_tables);
+	TEST_RUN(test_peer_parses_endpoint_and_networks);
 	TEST_RUN(test_peer_ack_keepalive_rekey_and_ephemeral_expiry);
 	TEST_SUMMARY("test_noise");
 	return 0;
