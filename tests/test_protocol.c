@@ -528,7 +528,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	ipc_pump(&server.vpn.ipc);
 
 	char check[128] = {0}, expect[128];
-	snprintf(expect, sizeof(expect), "valid %s 0:0\n", got_pub);
+	snprintf(expect, sizeof(expect), "valid %s 0 0\n", got_pub);
 	TEST_ASSERT(read(ctl, check, sizeof(check) - 1) > 0);
 	TEST_ASSERT(strcmp(check, expect) == 0);
 
