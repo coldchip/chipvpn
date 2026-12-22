@@ -121,10 +121,8 @@ enum {
 
 typedef struct chipvpn_peer {
 	/* membership of a device, see chipvpn_device_add_peer() and chipvpn_device_index_peer() */
-	/* entry in the peer list of the device, must stay first as the list casts its nodes to peers */
+	/* entry in the peer list of the device, cleared while the peer is on none, must stay first as the list casts its nodes to peers */
 	chipvpn_list_node_t node;
-	/* device the peer was added to, NULL while it has none */
-	chipvpn_device_t *device;
 	/* entries in the lookup tables of the device, by public key and by the indices of the handshake and sessions */
 	chipvpn_hashtable_node_t pubkey;
 	chipvpn_hashtable_node_t index[PEER_MAX_INDICES];
@@ -188,10 +186,10 @@ bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
 
-bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix);
+bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *address, uint8_t prefix);
 bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);
 bool                    chipvpn_peer_has_public_key(chipvpn_peer_t *peer);
-bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
+bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 
 void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
