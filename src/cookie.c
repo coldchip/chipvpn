@@ -127,7 +127,7 @@ void chipvpn_cookie_add_macs(chipvpn_peer_t *peer, void *packet, size_t size) {
 	uint8_t *cookie = COOKIE_FRESH(&peer->cookie) ? peer->cookie.value : NULL;
 
 	/* mac1 & mac2, mac2 only if we hold a fresh cookie from the peer */
-	chipvpn_cookie_compute_mac1(packet, size - 2 * POLY1305_MAC_SIZE, mac1, peer->config.static_public);
+	chipvpn_cookie_compute_mac1(packet, size - 2 * POLY1305_MAC_SIZE, mac1, peer->static_public);
 	chipvpn_cookie_compute_mac2(packet, size - POLY1305_MAC_SIZE, mac2, cookie);
 
 	/* remember mac1, a cookie reply to this packet is encrypted against it */
@@ -205,7 +205,7 @@ int chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, 
 	}
 
 	/* decrypt cookie against the mac1 we last sent */
-	chipvpn_cookie_label_key(key, "cookie--", peer->config.static_public);
+	chipvpn_cookie_label_key(key, "cookie--", peer->static_public);
 	memcpy(cookie, packet->cookie, sizeof(cookie));
 	if(!chipvpn_crypto_xchacha20_poly1305_decrypt(key, cookie, sizeof(cookie), packet->nonce, peer->cookie.mac1, sizeof(peer->cookie.mac1), packet->mac)) {
 		return CHIPVPN_COOKIE_ERR_AEAD;

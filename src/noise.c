@@ -120,7 +120,7 @@ int chipvpn_noise_produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer
 	packet->type         = CHIPVPN_PACKET_AUTH;
 	packet->sender_index = htole32(inbound_id);
 
-	chipvpn_noise_init(chain_key, hash_key, peer->config.static_public);
+	chipvpn_noise_init(chain_key, hash_key, peer->static_public);
 
 	/* e */
 	if(!chipvpn_noise_generate_keypair(ephemeral_public, ephemeral_private)) {
@@ -131,7 +131,7 @@ int chipvpn_noise_produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer
 	chipvpn_noise_concat(hash_key, ephemeral_public, sizeof(ephemeral_public));
 
 	/* es */
-	if(!curve25519(dh, ephemeral_private, peer->config.static_public)) {
+	if(!curve25519(dh, ephemeral_private, peer->static_public)) {
 		return CHIPVPN_NOISE_ERR_DH;
 	}
 	chipvpn_noise_kdf2(chain_key, key, chain_key, dh, sizeof(dh));
@@ -143,7 +143,7 @@ int chipvpn_noise_produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer
 	}
 
 	/* ss */
-	if(!curve25519(dh, device->static_private, peer->config.static_public)) {
+	if(!curve25519(dh, device->static_private, peer->static_public)) {
 		return CHIPVPN_NOISE_ERR_DH;
 	}
 	chipvpn_noise_kdf2(chain_key, key, chain_key, dh, sizeof(dh));
@@ -161,6 +161,11 @@ int chipvpn_noise_produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer
 	memcpy(peer->handshake.ephemeral_private, ephemeral_private, sizeof(ephemeral_private));
 
 	peer->handshake.inbound_id = inbound_id;
+
+	/* make the new index reachable */
+	if(!chipvpn_device_index_peer(device, peer, NULL)) {
+		return CHIPVPN_NOISE_ERR_INDEX;
+	}
 
 	return CHIPVPN_NOISE_OK;
 }
@@ -234,7 +239,7 @@ int chipvpn_noise_consume_connect(chipvpn_device_t *device, chipvpn_peer_t **pee
 	chipvpn_noise_kdf1(chain_key, chain_key, dh, sizeof(dh));
 
 	/* se */
-	if(!curve25519(dh, ephemeral_private, peer->config.static_public)) {
+	if(!curve25519(dh, ephemeral_private, peer->static_public)) {
 		return CHIPVPN_NOISE_ERR_DH;
 	}
 	chipvpn_noise_kdf1(chain_key, chain_key, dh, sizeof(dh));
@@ -279,7 +284,7 @@ int chipvpn_noise_produce_reply(chipvpn_device_t *device, chipvpn_peer_t *peer, 
 	memcpy(packet->ephemeral_public, peer->handshake.ephemeral_public, sizeof(packet->ephemeral_public));
 
 	/* psk & empty payload */
-	chipvpn_noise_kdf3(chain_key, tau, key, chain_key, peer->config.psk, sizeof(peer->config.psk));
+	chipvpn_noise_kdf3(chain_key, tau, key, chain_key, peer->psk, sizeof(peer->psk));
 	chipvpn_noise_concat(hash_key, tau, sizeof(tau));
 
 	if(!chipvpn_noise_encrypt_and_mix(hash_key, key, empty, 0, packet->empty_mac)) {
@@ -290,6 +295,11 @@ int chipvpn_noise_produce_reply(chipvpn_device_t *device, chipvpn_peer_t *peer, 
 	memcpy(peer->handshake.chain_key, chain_key, sizeof(chain_key));
 
 	peer->handshake.inbound_id = inbound_id;
+
+	/* make the new index reachable */
+	if(!chipvpn_device_index_peer(device, peer, NULL)) {
+		return CHIPVPN_NOISE_ERR_INDEX;
+	}
 
 	return CHIPVPN_NOISE_OK;
 }
@@ -328,7 +338,7 @@ int chipvpn_noise_consume_reply(chipvpn_device_t *device, chipvpn_peer_t **peer_
 	chipvpn_noise_kdf1(chain_key, chain_key, dh, sizeof(dh));
 
 	/* psk & empty payload */
-	chipvpn_noise_kdf3(chain_key, tau, key, chain_key, peer->config.psk, sizeof(peer->config.psk));
+	chipvpn_noise_kdf3(chain_key, tau, key, chain_key, peer->psk, sizeof(peer->psk));
 	chipvpn_noise_concat(hash_key, tau, sizeof(tau));
 
 	if(!chipvpn_noise_decrypt_and_mix(hash_key, key, empty, 0, packet->empty_mac)) {

@@ -20,6 +20,8 @@ extern "C"
 #include "blake2s.h"
 #include "noise.h"
 #include "util.h"
+#include "hashtable.h"
+#include "trie.h"
 
 /* peer timers (wireguard compliant) */
 #define CHIPVPN_KEEPALIVE_TIMEOUT    10000ULL
@@ -32,12 +34,12 @@ extern "C"
 #define PEER_NEXT_OVERDUE_TX(peer)  ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT)
 #define PEER_NEXT_OVERDUE_RX(peer)  ((peer)->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT)
 #define PEER_NEXT_RETRY(peer)       ((peer)->last_initiation + CHIPVPN_REKEY_TIMEOUT)
-#define PEER_NEXT_KEEPALIVE(peer)   ((peer)->last_transmission + (peer)->config.keepalive)
+#define PEER_NEXT_KEEPALIVE(peer)   ((peer)->last_transmission + (peer)->keepalive)
 #define PEER_NEXT_IPC_CONFIRM(peer) ((peer)->last_ipc_tx + CHIPVPN_IPC_INTERVAL)
 #define PEER_NEXT_IPC_EXPIRY(peer)  ((peer)->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY)
 
 /* base state predicates */
-#define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
+#define PEER_INITIATOR(peer) ((peer)->endpoint.port > 0U)
 
 /* sub-trigger predicates */
 #define PEER_OVERDUE_TX(peer) ( \
@@ -58,7 +60,7 @@ extern "C"
 )
 
 #define PEER_PERIODIC_KEEPALIVE(peer) ( \
-	(peer)->config.keepalive > 0U && \
+	(peer)->keepalive > 0U && \
 	SESSION_ACTIVE(&(peer)->keyring.curr) && \
 	GTEQ(chipvpn_get_tick(), PEER_NEXT_KEEPALIVE(peer)) \
 )
@@ -114,61 +116,65 @@ enum {
 	PEER_EPHEMERAL
 };
 
-#define PEER_MAX_ALLOWEDIPS 32
+/* indices a peer is reachable by: its pending handshake and its prev, curr and next sessions */
+#define PEER_MAX_INDICES 4
 
 typedef struct chipvpn_peer {
+	/* membership of a device, see chipvpn_device_add_peer() and chipvpn_device_index_peer() */
+	/* entry in the peer list of the device, cleared while the peer is on none, must stay first as the list casts its nodes to peers */
 	chipvpn_list_node_t node;
-
-	/* handshake and ephemerals */
-	chipvpn_noise_handshake_t handshake;
-
-	/* cookie received from the peer when it is overloaded */
-	chipvpn_cookie_t cookie;
-
-	/* session keyring */
-	chipvpn_noise_keyring_t keyring;
-
-	chipvpn_address_t address;
+	/* entries in the lookup tables of the device, by public key and by the indices of the handshake and sessions */
+	chipvpn_hashtable_node_t pubkey;
+	chipvpn_hashtable_node_t index[PEER_MAX_INDICES];
 
 	/* config */
-	struct {
-		chipvpn_address_t endpoint;
-		chipvpn_address_t allow[PEER_MAX_ALLOWEDIPS];
-		size_t allow_size;
-		uint8_t static_public[CURVE25519_KEY_SIZE];
-		uint8_t psk[BLAKE2S_HASH_SIZE];
-		uint32_t keepalive;
-	} config;
-
-	/* firewall */
-	chipvpn_list_t firewall_inbound;
-	chipvpn_list_t firewall_outbound;
-
-	/* states and timers */
-	/* peer type, permanent or ephemeral */
+	/* PEER_PERMANENT, or PEER_EPHEMERAL which is removed once the ipc server stops confirming it */
 	int type;
-	/* bytes sent in the inner tunnel */
-	uint64_t tx;
-	/* bytes received in the inner tunnel */
-	uint64_t rx;
-	/* delta bytes sent in the inner tunnel */
-	uint64_t delta_tx;
-	/* delta bytes received in the inner tunnel */
-	uint64_t delta_rx;
-	/* last timestamp of the initiator */
+	/* static public key, identifies the peer */
+	uint8_t static_public[CURVE25519_KEY_SIZE];
+	/* preshared key, all zero when not set */
+	uint8_t psk[BLAKE2S_HASH_SIZE];
+	/* configured endpoint, a set port makes the peer an initiator */
+	chipvpn_address_t endpoint;
+	/* persistent keepalive interval in ms, 0 when off */
+	uint32_t keepalive;
+	/* allowed ips, the networks the peer owns in the allowed ips trie of the device */
+	chipvpn_trie_node_t *allowedips;
+	/* firewall, destinations allowed from the peer and sources allowed to it, every network maps to the peer itself */
+	chipvpn_trie_t firewall_inbound;
+	chipvpn_trie_t firewall_outbound;
+
+	/* protocol state */
+	/* handshake in progress */
+	chipvpn_noise_handshake_t handshake;
+	/* previous, current and next session */
+	chipvpn_noise_keyring_t keyring;
+	/* cookie received from the peer when it is overloaded */
+	chipvpn_cookie_t cookie;
+	/* timestamp of the last handshake initiation accepted from the peer, initiations that are not newer are replays */
 	uint8_t timestamp[TAI64N_SIZE];
-	/* last ipc confirmation sent, retries are paced by CHIPVPN_IPC_INTERVAL */
-	uint64_t last_ipc_tx;
-	/* last confirmation with ipc received, used for removing expired ephemeral peers */
-	uint64_t last_ipc_rx;
+	/* address the peer was last seen at */
+	chipvpn_address_t address;
+
+	/* timers, the times are in ms of chipvpn_get_tick() */
+	/* keepalive timeout state that dictates the next timeout action */
+	int ack_state;
+	/* last timestamp of the first unacknowledged tx or unreplied rx packet */
+	uint64_t last_ack;
 	/* last handshake initiation sent, retries are paced by CHIPVPN_REKEY_TIMEOUT */
 	uint64_t last_initiation;
 	/* last packet sent, used for NAT traversal & persistent keepalive, updated when there is any tx packet */
 	uint64_t last_transmission;
-	/* last timestamp of the first unacknowledged tx or unreplied rx packet */
-	uint64_t last_ack;
-	/* keepalive timeout state that dictates the next timeout action */
-	int ack_state;
+	/* last ipc confirmation sent, retries are paced by CHIPVPN_IPC_INTERVAL */
+	uint64_t last_ipc_tx;
+	/* last confirmation with ipc received, used for removing expired ephemeral peers */
+	uint64_t last_ipc_rx;
+
+	/* bytes through the inner tunnel, the deltas are what the ipc server has not been told about yet */
+	uint64_t tx;
+	uint64_t rx;
+	uint64_t delta_tx;
+	uint64_t delta_rx;
 } chipvpn_peer_t;
 
 chipvpn_peer_t         *chipvpn_peer_create();
@@ -180,11 +186,10 @@ bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
 
-bool                    chipvpn_peer_allowip_match( chipvpn_peer_t *peer, chipvpn_address_t *address);
-
-bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix);
+bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *address, uint8_t prefix);
 bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);
-bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
+bool                    chipvpn_peer_has_public_key(chipvpn_peer_t *peer);
+bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 
 void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);

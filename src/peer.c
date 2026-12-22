@@ -9,7 +9,7 @@
 #include "util.h"
 #include "log.h"
 #include "base64.h"
-#include "firewall.h"
+#include "trie.h"
 #include "noise.h"
 #include "cookie.h"
 #include "queue.h"
@@ -23,16 +23,6 @@ chipvpn_peer_t *chipvpn_peer_create() {
 	chipvpn_secure_zero(peer, sizeof(*peer));
 
 	peer->type = PEER_PERMANENT;
-
-	if(!chipvpn_firewall_init(&peer->firewall_inbound)) {
-		chipvpn_peer_free(peer);
-		return NULL;
-	}
-
-	if(!chipvpn_firewall_init(&peer->firewall_outbound)) {
-		chipvpn_peer_free(peer);
-		return NULL;
-	}
 
 	return peer;
 }
@@ -127,7 +117,7 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 }
 
 bool chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc) {
-	if(!chipvpn_ipc_send_check(ipc, peer->config.static_public, peer->delta_tx, peer->delta_rx)) {
+	if(!chipvpn_ipc_send_check(ipc, peer->static_public, peer->delta_tx, peer->delta_rx)) {
 		return false;
 	}
 
@@ -157,56 +147,56 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 	return true;
 }
 
-bool chipvpn_peer_allowip_match(chipvpn_peer_t *peer, chipvpn_address_t *address) {
-	for(size_t i = 0; i < peer->config.allow_size; i++) {
-		if(chipvpn_address_network_match(&peer->config.allow[i], address)) {
-			return true;
-		}
-	}
+/* the peer must have been added to device, the network goes into its allowed ips */
+bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *address, uint8_t prefix) {
+	chipvpn_address_t network = {0};
 
-	return false;
-}
-
-bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix) {
-	size_t i = peer->config.allow_size;
-
-	if(i >= PEER_MAX_ALLOWEDIPS) {
+	if(!chipvpn_address_set_ip(&network, address)) {
 		return false;
 	}
 
-	if(!chipvpn_address_set_ip(&peer->config.allow[i], address)) {
-		return false;
-	}
+	network.prefix = prefix;
 
-	if(
-		(peer->config.allow[i].type == CHIPVPN_ADDRESS_IPV6 && prefix > 128) ||
-		(peer->config.allow[i].type == CHIPVPN_ADDRESS_IPV4 && prefix > 32)
-	) {
-		return false;
-	}
-
-	peer->config.allow[i].prefix = prefix;
-
-	peer->config.allow_size++;
-
-	return true;
+	return chipvpn_device_index_peer(device, peer, &network);
 }
 
 bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port) {
-	if(!chipvpn_address_set_ip(&peer->config.endpoint, address)) {
+	if(!chipvpn_address_set_ip(&peer->endpoint, address)) {
 		return false;
 	}
 
-	peer->config.endpoint.port = port;
+	peer->endpoint.port = port;
 	return true;
 }
 
-bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key) {
-	if(strlen(key) != 44) {
+/* an all zero public key stands for none */
+static bool chipvpn_peer_key_set(const uint8_t *key) {
+	static const uint8_t none[CURVE25519_KEY_SIZE] = {0};
+	return memcmp(key, none, sizeof(none)) != 0;
+}
+
+bool chipvpn_peer_has_public_key(chipvpn_peer_t *peer) {
+	return chipvpn_peer_key_set(peer->static_public);
+}
+
+/* the peer must have been added to device, a public key names one peer, so a key another peer of the device has is refused */
+bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *key) {
+	/* 44 characters without padding decode to 33 bytes */
+	uint8_t public[CURVE25519_KEY_SIZE + 1];
+
+	if(strlen(key) != 44 || b64_decode((const uint8_t*)key, strlen(key), public) != CURVE25519_KEY_SIZE || !chipvpn_peer_key_set(public)) {
 		return false;
 	}
 
-	return b64_decode((const uint8_t*)key, strlen(key), peer->config.static_public) == CURVE25519_KEY_SIZE;
+	chipvpn_peer_t *other = chipvpn_device_lookup_peer_by_pubkey(device, public);
+	if(other && other != peer) {
+		return false;
+	}
+
+	memcpy(peer->static_public, public, CURVE25519_KEY_SIZE);
+
+	/* file the peer under its new key */
+	return chipvpn_device_index_peer(device, peer, NULL);
 }
 
 bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
@@ -214,7 +204,7 @@ bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
 		return false;
 	}
 
-	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
+	return b64_decode((const uint8_t*)key, strlen(key), peer->psk) == BLAKE2S_HASH_SIZE;
 }
 
 void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
@@ -227,7 +217,7 @@ void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 			peer, 
 			device, 
 			udp, 
-			PEER_INITIATOR(peer) ? &peer->config.endpoint : &peer->address
+			PEER_INITIATOR(peer) ? &peer->endpoint : &peer->address
 		);
 	}
 
@@ -243,8 +233,8 @@ void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 }
 
 void chipvpn_peer_free(chipvpn_peer_t *peer) {
-	chipvpn_firewall_cleanup(&peer->firewall_inbound);
-	chipvpn_firewall_cleanup(&peer->firewall_outbound);
+	chipvpn_trie_cleanup(&peer->firewall_inbound);
+	chipvpn_trie_cleanup(&peer->firewall_outbound);
 
 	chipvpn_secure_zero(peer, sizeof(*peer));
 

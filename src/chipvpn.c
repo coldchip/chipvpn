@@ -10,7 +10,7 @@
 #include "address.h"
 #include "peer.h"
 #include "bitmap.h"
-#include "firewall.h"
+#include "trie.h"
 #include "util.h"
 #include "noise.h"
 #include "cookie.h"
@@ -242,13 +242,13 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 		return;
 	}
 
-	/* if the packet source address is part of peer's allowedip (authentication) */
-	if(!chipvpn_peer_allowip_match(peer, &src)) {
+	/* if the packet source address routes back to the peer through the allowed ips (authentication) */
+	if(chipvpn_device_lookup_peer_by_address(&vpn->device, &src) != peer) {
 		return;
 	}
 
 	/* if the packet destination address is part of peer's inbound firewall (authorisation) */
-	if(!chipvpn_firewall_match(&peer->firewall_inbound, &dst)) {
+	if(!chipvpn_trie_lookup(&peer->firewall_inbound, &dst)) {
 		return;
 	}
 
@@ -302,7 +302,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		}
 
 		/* if the packet source address is part of peer's outbound firewall (authorisation) */
-		if(!chipvpn_firewall_match(&peer->firewall_outbound, &src)) {
+		if(!chipvpn_trie_lookup(&peer->firewall_outbound, &src)) {
 			continue;
 		}
 

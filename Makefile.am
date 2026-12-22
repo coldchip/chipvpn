@@ -15,7 +15,7 @@ LIB_SOURCES = \
 	src/cookie.c \
 	src/curve25519.c \
 	src/device.c \
-	src/firewall.c \
+	src/hashtable.c \
 	src/ipc.c \
 	src/list.c \
 	src/log.c \
@@ -25,6 +25,7 @@ LIB_SOURCES = \
 	src/poly1305.c \
 	src/queue.c \
 	src/ratelimit.c \
+	src/trie.c \
 	src/udp.c \
 	src/util.c
 
@@ -41,6 +42,10 @@ tests_test_network_SOURCES  = tests/test_network.c $(LIB_SOURCES)
 tests_test_protocol_SOURCES = tests/test_protocol.c $(LIB_SOURCES)
 tests_test_random_SOURCES   = tests/test_random.c $(LIB_SOURCES)
 tests_test_random_LDADD     = -lm
+
+# built on request only: make tests/bench_peers
+EXTRA_PROGRAMS = tests/bench_peers
+tests_bench_peers_SOURCES = tests/bench_peers.c $(LIB_SOURCES)
 
 CFLAGS  = -O3 -std=gnu99 -Wall -Wextra
 LDFLAGS = -s

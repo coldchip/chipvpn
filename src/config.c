@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include "log.h"
 #include "peer.h"
-#include "firewall.h"
+#include "trie.h"
 #include "device.h"
 #include "config.h"
 #include "base64.h"
@@ -44,7 +44,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
-				chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), peer);
+				if(!chipvpn_device_add_peer(&vpn->device, peer)) {
+					chipvpn_peer_free(peer);
+					LOG_FATAL("failed to add peer");
+					return;
+				}
 
 				uint64_t now = chipvpn_get_tick();
 				peer->last_ipc_tx = now;
@@ -81,7 +85,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				continue;
 			}
 
-			chipvpn_list_remove(&peer->node);
+			chipvpn_device_remove_peer(&vpn->device, peer);
 			chipvpn_peer_free(peer);
 			continue;
 		}
@@ -341,11 +345,13 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 		}
 
 		if(section == COMMAND_PEER_SECTION) {
-			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
-			if(!peer) {
+			/* the lines of a peer section configure the last peer, an empty list would hand out its sentinel */
+			if(chipvpn_list_empty(&vpn->device.peers)) {
 				LOG_FATAL("no active peer for config key [%s]", key);
 				return;
 			}
+
+			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
 
 			if(strcmp(key, "ephemeral") == 0) {
 				peer->type = PEER_EPHEMERAL;
@@ -385,7 +391,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
-				if(!chipvpn_peer_add_allowip(peer, address, (uint8_t)prefix)) {
+				if(!chipvpn_peer_add_allowip(peer, &vpn->device, address, (uint8_t)prefix)) {
 					LOG_FATAL("failed to add peer allow ip [%s]/%i", address, prefix);
 					return;
 				}
@@ -399,7 +405,34 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
-				if(!chipvpn_peer_set_public_key(peer, key_b64)) {
+				/* 44 characters without padding decode to 33 bytes */
+				uint8_t key32[CURVE25519_KEY_SIZE + 1];
+				if(strlen(key_b64) != 44 || b64_decode((const uint8_t*)key_b64, 44, key32) != CURVE25519_KEY_SIZE) {
+					LOG_FATAL("invalid peer public key [%s]", key_b64);
+					return;
+				}
+
+				/* a public key names one peer, so a new section with the key of an existing peer updates that one */
+				chipvpn_peer_t *existing = chipvpn_device_lookup_peer_by_pubkey(&vpn->device, key32);
+				if(existing && existing != peer) {
+					if(chipvpn_peer_has_public_key(peer)) {
+						LOG_FATAL("public key [%s] belongs to another peer", key_b64);
+						return;
+					}
+
+					/* the lines before public: went to the new peer and are dropped with it */
+					chipvpn_device_remove_peer(&vpn->device, peer);
+					chipvpn_peer_free(peer);
+
+					/* the following lines configure the last peer */
+					chipvpn_list_remove(&existing->node);
+					chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), existing);
+
+					LOG_INFO("updating peer [%s]", key_b64);
+					continue;
+				}
+
+				if(!chipvpn_peer_set_public_key(peer, &vpn->device, key_b64)) {
 					LOG_FATAL("invalid peer public key [%s]", key_b64);
 					return;
 				}
@@ -427,7 +460,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
-				peer->config.keepalive = (uint32_t)keepalive * 1000U;
+				peer->keepalive = (uint32_t)keepalive * 1000U;
 				continue;
 			}
 
@@ -454,7 +487,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				entry.prefix = (uint8_t)prefix;
-				chipvpn_firewall_insert(&peer->firewall_inbound, &entry);
+				chipvpn_trie_insert(&peer->firewall_inbound, &entry, peer, NULL);
 				continue;
 			}
 
@@ -481,7 +514,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				entry.prefix = (uint8_t)prefix;
-				chipvpn_firewall_insert(&peer->firewall_outbound, &entry);
+				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer, NULL);
 				continue;
 			}
 

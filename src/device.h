@@ -22,6 +22,8 @@ extern "C"
 #include "ratelimit.h"
 #include "noise.h"
 #include "cookie.h"
+#include "hashtable.h"
+#include "trie.h"
 
 #ifdef __linux__
 #define IFF_TUN 0x0001
@@ -55,6 +57,14 @@ typedef struct chipvpn_device {
 	
 	chipvpn_list_t peers;
 
+	/* peer lookups by public key, by session index and by allowed ip */
+	chipvpn_hashtable_t pubkeys;
+	chipvpn_hashtable_t indices;
+	chipvpn_trie_t allowedips;
+
+	/* random key for the public key hash, so which keys share a bucket can't be predicted */
+	uint8_t pubkey_secret[16];
+
 	uint8_t static_public[CURVE25519_KEY_SIZE];
 	uint8_t static_private[CURVE25519_KEY_SIZE];
 
@@ -73,6 +83,10 @@ typedef struct chipvpn_device {
 } chipvpn_device_t;
 
 bool                    chipvpn_device_init(chipvpn_device_t *device);
+
+bool                    chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
+void                    chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
+bool                    chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer, const chipvpn_address_t *network);
 
 uint32_t                chipvpn_device_generate_index(chipvpn_device_t *device);
 
