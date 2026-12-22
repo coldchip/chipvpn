@@ -15,7 +15,7 @@ LIB_SOURCES = \
 	src/cookie.c \
 	src/curve25519.c \
 	src/device.c \
-	src/firewall.c \
+	src/trie.c \
 	src/ipc.c \
 	src/list.c \
 	src/log.c \

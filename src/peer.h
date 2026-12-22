@@ -12,6 +12,7 @@ extern "C"
 #include "chacha20poly1305.h"
 #include "address.h"
 #include "bitmap.h"
+#include "trie.h"
 #include "list.h"
 #include "device.h"
 #include "packet.h"
@@ -141,8 +142,8 @@ typedef struct chipvpn_peer {
 	} config;
 
 	/* firewall */
-	chipvpn_list_t firewall_inbound;
-	chipvpn_list_t firewall_outbound;
+	chipvpn_trie_t firewall_inbound;
+	chipvpn_trie_t firewall_outbound;
 
 	/* states and timers */
 	/* peer type, permanent or ephemeral */

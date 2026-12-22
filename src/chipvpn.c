@@ -10,11 +10,11 @@
 #include "address.h"
 #include "peer.h"
 #include "bitmap.h"
-#include "firewall.h"
 #include "util.h"
 #include "noise.h"
 #include "cookie.h"
 #include "queue.h"
+#include "trie.h"
 
 bool chipvpn_init(chipvpn_t *vpn, const chipvpn_address_t *endpoint) {
 	/* update cached time */
@@ -248,7 +248,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	}
 
 	/* if the packet destination address is part of peer's inbound firewall (authorisation) */
-	if(!chipvpn_firewall_match(&peer->firewall_inbound, &dst)) {
+	if(!chipvpn_trie_lookup(&peer->firewall_inbound, &dst)) {
 		return;
 	}
 
@@ -302,7 +302,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		}
 
 		/* if the packet source address is part of peer's outbound firewall (authorisation) */
-		if(!chipvpn_firewall_match(&peer->firewall_outbound, &src)) {
+		if(!chipvpn_trie_lookup(&peer->firewall_outbound, &src)) {
 			continue;
 		}
 
