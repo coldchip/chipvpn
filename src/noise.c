@@ -163,7 +163,7 @@ int chipvpn_noise_produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer
 	peer->handshake.inbound_id = inbound_id;
 
 	/* make the new index reachable */
-	if(!chipvpn_device_index_peer(device, peer)) {
+	if(!chipvpn_device_index_peer(device, peer, NULL)) {
 		return CHIPVPN_NOISE_ERR_INDEX;
 	}
 
@@ -297,7 +297,7 @@ int chipvpn_noise_produce_reply(chipvpn_device_t *device, chipvpn_peer_t *peer, 
 	peer->handshake.inbound_id = inbound_id;
 
 	/* make the new index reachable */
-	if(!chipvpn_device_index_peer(device, peer)) {
+	if(!chipvpn_device_index_peer(device, peer, NULL)) {
 		return CHIPVPN_NOISE_ERR_INDEX;
 	}
 

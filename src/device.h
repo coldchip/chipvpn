@@ -86,7 +86,7 @@ bool                    chipvpn_device_init(chipvpn_device_t *device);
 
 bool                    chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
 void                    chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
-bool                    chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
+bool                    chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer, const chipvpn_address_t *network);
 
 uint32_t                chipvpn_device_generate_index(chipvpn_device_t *device);
 

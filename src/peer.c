@@ -157,8 +157,7 @@ bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, chipvpn_device_t *device, co
 
 	network.prefix = prefix;
 
-	/* refused when the prefix is longer than the address */
-	return chipvpn_trie_insert(&device->allowedips, &network, peer, &peer->allowedips);
+	return chipvpn_device_index_peer(device, peer, &network);
 }
 
 bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port) {
@@ -197,7 +196,7 @@ bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, chipvpn_device_t *device,
 	memcpy(peer->static_public, public, CURVE25519_KEY_SIZE);
 
 	/* file the peer under its new key */
-	return chipvpn_device_index_peer(device, peer);
+	return chipvpn_device_index_peer(device, peer, NULL);
 }
 
 bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {

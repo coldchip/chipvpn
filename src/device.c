@@ -88,7 +88,7 @@ static uint32_t chipvpn_device_pubkey_hash(chipvpn_device_t *device, const uint8
 bool chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
 
-	if(!chipvpn_device_index_peer(device, peer)) {
+	if(!chipvpn_device_index_peer(device, peer, NULL)) {
 		chipvpn_device_remove_peer(device, peer);
 		return false;
 	}
@@ -120,8 +120,9 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
  * file a peer of the device under its public key and the indices of its handshake and sessions, call it after setting
  * a new public key or handshake index. an index stays filed while it moves from the handshake to a session, and after
  * that session ends until the next call, so lookups check that it is still in use and it is never handed out twice.
+ * a network, NULL for none, is added to the allowed ips of the peer, refused when the prefix is longer than the address.
  */
-bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer, const chipvpn_address_t *network) {
 	const uint32_t index[PEER_MAX_INDICES] = {
 		peer->handshake.inbound_id,
 		peer->keyring.prev.inbound.id,
@@ -144,6 +145,11 @@ bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 		if(index[i] != 0U && !chipvpn_hashtable_insert(&device->indices, &peer->index[i], index[i], peer)) {
 			success = false;
 		}
+	}
+
+	/* allowed ips are only added, they come off with the peer */
+	if(network && !chipvpn_trie_insert(&device->allowedips, network, peer, &peer->allowedips)) {
+		success = false;
 	}
 
 	return success;

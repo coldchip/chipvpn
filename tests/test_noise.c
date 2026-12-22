@@ -394,7 +394,7 @@ static void test_session_rotation_prev_current_next(void) {
 	fx.p_on_s->keyring.next.inbound.id   = 202U;
 
 	/* indices set by hand must be filed, as chipvpn_noise_produce_connect/reply() do for new ones */
-	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s));
+	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s, NULL));
 
 	/* all three slots lookup properly before & after promotion */
 	chipvpn_noise_session_t *found = NULL;
