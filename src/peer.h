@@ -13,6 +13,7 @@ extern "C"
 #include "address.h"
 #include "bitmap.h"
 #include "trie.h"
+#include "hashtable.h"
 #include "list.h"
 #include "device.h"
 #include "packet.h"
@@ -118,7 +119,10 @@ enum {
 #define PEER_MAX_ALLOWEDIPS 32
 
 typedef struct chipvpn_peer {
-	chipvpn_list_node_t node;
+	chipvpn_list_node_t      node;
+	chipvpn_trie_node_t     *node_allowedips;
+	chipvpn_hashtable_node_t node_pubkey;
+	chipvpn_hashtable_node_t node_index[4];
 
 	/* handshake and ephemerals */
 	chipvpn_noise_handshake_t handshake;
@@ -180,8 +184,6 @@ bool                    chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvp
 bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc);
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
-
-bool                    chipvpn_peer_allowip_match( chipvpn_peer_t *peer, chipvpn_address_t *address);
 
 bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix);
 bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);

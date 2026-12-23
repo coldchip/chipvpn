@@ -38,17 +38,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			if(strcmp(value, "peer") == 0) {
 				section = COMMAND_PEER_SECTION;
 
-				chipvpn_peer_t *peer = chipvpn_peer_create();
+				chipvpn_peer_t *peer = chipvpn_device_add_peer(&vpn->device);
 				if(!peer) {
-					LOG_FATAL("failed to allocate peer");
+					LOG_FATAL("failed to add peer");
 					return;
 				}
-
-				chipvpn_list_insert(chipvpn_list_end(&vpn->device.peers), peer);
-
-				uint64_t now = chipvpn_get_tick();
-				peer->last_ipc_tx = now;
-				peer->last_ipc_rx = now;
 
 				continue;
 			}
@@ -81,8 +75,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				continue;
 			}
 
-			chipvpn_list_remove(&peer->node);
-			chipvpn_peer_free(peer);
+			chipvpn_device_remove_peer(&vpn->device, peer);
 			continue;
 		}
 
@@ -485,6 +478,15 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				entry.prefix = (uint8_t)prefix;
 
 				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer, NULL);
+
+				continue;
+			}
+
+			if(strcmp(key, "commit") == 0) {
+				if(!chipvpn_device_index_peer(&vpn->device, peer)) {
+					LOG_FATAL("unable to index peer");
+					return;
+				}
 
 				continue;
 			}

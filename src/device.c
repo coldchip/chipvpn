@@ -73,6 +73,67 @@ bool chipvpn_device_init(chipvpn_device_t *device) {
 	return true;
 }
 
+chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
+	chipvpn_peer_t *peer = chipvpn_peer_create();
+	if(!peer) {
+		return false;
+	}
+
+	uint64_t now = chipvpn_get_tick();
+	peer->last_ipc_tx = now;
+	peer->last_ipc_rx = now;
+
+	chipvpn_device_index_peer(device, peer);
+
+	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
+
+	return peer;
+}
+
+void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+	chipvpn_list_remove(&peer->node);
+	chipvpn_trie_remove(&device->peers_allowedips, &peer->node_allowedips);
+	chipvpn_hashtable_remove(&device->peers_pubkey, &peer->node_pubkey);
+
+	for(size_t i = 0; i < 4; i++) {
+		chipvpn_hashtable_remove(&device->peers_index, &peer->node_index[i]);
+	}
+
+	chipvpn_peer_free(peer);
+}
+
+bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+	uint32_t pubkey_hash = chipvpn_hashtable_hash(peer->config.static_public, sizeof(peer->config.static_public));
+	
+	if(!chipvpn_hashtable_linked(&peer->node_pubkey) || peer->node_pubkey.hash != pubkey_hash) {
+		chipvpn_hashtable_remove(&device->peers_pubkey, &peer->node_pubkey);
+		chipvpn_hashtable_insert(&device->peers_pubkey, &peer->node_pubkey, pubkey_hash, peer);
+	}
+
+	const uint32_t index[4] = {
+		peer->handshake.inbound_id,
+		peer->keyring.prev.inbound.id,
+		peer->keyring.curr.inbound.id,
+		peer->keyring.next.inbound.id
+	};
+
+	for(size_t i = 0; i < 4; i++) {
+		chipvpn_hashtable_remove(&device->peers_index, &peer->node_index[i]);
+
+		if(index[i] != 0U) {
+			LOG_INFO("indexing index %zu %u -> %p", i, index[i], peer);
+			chipvpn_hashtable_insert(&device->peers_index, &peer->node_index[i], index[i], peer);
+		}
+	}
+
+	for(size_t i = 0; i < peer->config.allow_size; i++) {
+		LOG_INFO("indexing allowedips %s/%u", chipvpn_address_to_char(&peer->config.allow[i]), peer->config.allow[i].prefix);
+		chipvpn_trie_insert(&device->peers_allowedips, &peer->config.allow[i], peer, &peer->node_allowedips);
+	}
+
+	return true;
+}
+
 uint32_t chipvpn_device_generate_index(chipvpn_device_t *device) {
 	for(int i = 0; i < 16; i++) {
 		uint32_t index = 0;
@@ -100,8 +161,8 @@ uint32_t chipvpn_device_generate_index(chipvpn_device_t *device) {
 }
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_pubkey(chipvpn_device_t *device, const uint8_t *public) {
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers); p != chipvpn_list_end(&device->peers); p = chipvpn_list_next(p)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
+	for(chipvpn_hashtable_node_t *n = chipvpn_hashtable_lookup(&device->peers_pubkey, chipvpn_hashtable_hash(public, CURVE25519_KEY_SIZE)); n; n = chipvpn_hashtable_next(n)) {
+		chipvpn_peer_t *peer = n->value;
 
 		if(chipvpn_secure_memcmp(public, peer->config.static_public, sizeof(peer->config.static_public)) == 0) {
 			return peer;
@@ -111,14 +172,7 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_pubkey(chipvpn_device_t *device, c
 }
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_address(chipvpn_device_t *device, chipvpn_address_t *address) {
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers); p != chipvpn_list_end(&device->peers); p = chipvpn_list_next(p)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
-
-		if(chipvpn_peer_allowip_match(peer, address)) {
-			return peer;
-		}
-	}
-	return NULL;
+	return chipvpn_trie_lookup(&device->peers_allowedips, address);
 }
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device, uint32_t session_id) {
@@ -126,31 +180,36 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device
 		return NULL;
 	}
 
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers); p != chipvpn_list_end(&device->peers); p = chipvpn_list_next(p)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
-
-		if(session_id == peer->handshake.inbound_id) {
-			return peer;
-		}
+	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->peers_index, session_id);
+	if(!node || !node->value) {
+		return NULL;
 	}
 
-	return NULL;
+	chipvpn_peer_t *peer = (chipvpn_peer_t*)node->value;
+	if(session_id != peer->handshake.inbound_id) {
+		return NULL;
+	}
+
+	return peer;
 }
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_session(chipvpn_device_t *device, chipvpn_noise_session_t **session_out, uint32_t session_id) {
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers); p != chipvpn_list_end(&device->peers); p = chipvpn_list_next(p)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t*)p;
-
-		chipvpn_noise_session_t *session = chipvpn_noise_lookup_session(&peer->keyring, session_id);
-		if(session) {
-			if(session_out) {
-				*session_out = session;
-			}
-			return peer;
-		}
+	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->peers_index, session_id);
+	if(!node || !node->value) {
+		return NULL;
 	}
 
-	return NULL;
+	chipvpn_peer_t *peer = (chipvpn_peer_t*)node->value;
+
+	chipvpn_noise_session_t *session = chipvpn_noise_lookup_session(&peer->keyring, session_id);
+	if(!session) {
+		return NULL;
+	}
+
+	if(session_out) {
+		*session_out = session;
+	}
+	return peer;
 }
 
 static const char *const dashboard_status[] = {
@@ -284,8 +343,7 @@ void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvp
 		p = chipvpn_list_next(p);
 
 		if(PEER_EXPIRE(peer)) {
-			chipvpn_list_remove(&peer->node);
-			chipvpn_peer_free(peer);
+			chipvpn_device_remove_peer(device, peer);
 			continue;
 		}
 
@@ -580,9 +638,10 @@ void chipvpn_device_postselect(chipvpn_device_t *device, fd_set *rdset, fd_set *
 
 void chipvpn_device_cleanup(chipvpn_device_t *device) {
 	while(!chipvpn_list_empty(&device->peers)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_remove(chipvpn_list_begin(&device->peers));
-		chipvpn_peer_free(peer);
+		chipvpn_peer_t *peer = (chipvpn_peer_t *)chipvpn_list_begin(&device->peers);
+		chipvpn_device_remove_peer(device, peer);
 	}
+	chipvpn_trie_cleanup(&device->peers_allowedips);
 
 	chipvpn_device_set_disabled(device);
 

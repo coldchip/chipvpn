@@ -146,16 +146,6 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 	return true;
 }
 
-bool chipvpn_peer_allowip_match(chipvpn_peer_t *peer, chipvpn_address_t *address) {
-	for(size_t i = 0; i < peer->config.allow_size; i++) {
-		if(chipvpn_address_network_match(&peer->config.allow[i], address)) {
-			return true;
-		}
-	}
-
-	return false;
-}
-
 bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix) {
 	size_t i = peer->config.allow_size;
 

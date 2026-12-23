@@ -16,6 +16,7 @@ LIB_SOURCES = \
 	src/curve25519.c \
 	src/device.c \
 	src/trie.c \
+	src/hashtable.c \
 	src/ipc.c \
 	src/list.c \
 	src/log.c \

@@ -243,7 +243,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	}
 
 	/* if the packet source address is part of peer's allowedip (authentication) */
-	if(!chipvpn_peer_allowip_match(peer, &src)) {
+	if(chipvpn_device_lookup_peer_by_address(&vpn->device, &src) != peer) {
 		return;
 	}
 
