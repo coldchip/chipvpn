@@ -8,6 +8,7 @@
 #include "bitmap.h"
 #include "packet.h"
 #include "address.h"
+#include "hashtable.h"
 #include "trie.h"
 #include "queue.h"
 #include "peer.h"
@@ -118,6 +119,44 @@ static void test_packet_edge_cases(void) {
 	TEST_ASSERT(!chipvpn_packet_parse_ip(buf, 48, NULL, NULL));
 	TEST_ASSERT(!chipvpn_packet_parse_ip(NULL, 48, NULL, NULL));
 	TEST_ASSERT(!chipvpn_packet_parse_ip(buf, 0, NULL, NULL));
+}
+
+typedef struct {
+	chipvpn_hashtable_node_t node;
+	int id;
+} hash_item_t;
+
+static void test_hashtable_growth_and_order(void) {
+	static hash_item_t items[1000];
+	chipvpn_hashtable_t table = {0};
+
+	for(int i = 0; i < 1000; i++) {
+		items[i].id = i;
+		TEST_ASSERT(chipvpn_hashtable_insert(&table, &items[i].node, (uint32_t)(i % 10), &items[i]));
+	}
+	TEST_ASSERT(table.count == 1000 && table.size >= 1000);
+
+	/* nodes with the same hash come back oldest first with their values, also after the table grew */
+	int last = -1, found = 0;
+	for(chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&table, 7); node; node = chipvpn_hashtable_next(node)) {
+		hash_item_t *item = node->value;
+		TEST_ASSERT(&item->node == node);
+		TEST_ASSERT(item->id % 10 == 7 && item->id > last);
+		last = item->id;
+		found++;
+	}
+	TEST_ASSERT(found == 100);
+	TEST_ASSERT(chipvpn_hashtable_lookup(&table, 10) == NULL);
+
+	/* removing twice is harmless, and the buckets are freed once the table is empty */
+	chipvpn_hashtable_remove(&table, &items[0].node);
+	chipvpn_hashtable_remove(&table, &items[0].node);
+	TEST_ASSERT(table.count == 999);
+
+	for(int i = 0; i < 1000; i++) {
+		chipvpn_hashtable_remove(&table, &items[i].node);
+	}
+	TEST_ASSERT(table.count == 0 && table.buckets == NULL);
 }
 
 static chipvpn_address_t net(const char *ip, uint8_t prefix) {
@@ -312,6 +351,7 @@ int main(void) {
 	TEST_RUN(test_bitmap_out_of_order_stress);
 	TEST_RUN(test_packet_padding_and_ip_parsing);
 	TEST_RUN(test_packet_edge_cases);
+	TEST_RUN(test_hashtable_growth_and_order);
 	TEST_RUN(test_trie_longest_prefix_match);
 	TEST_RUN(test_address_endpoint_and_formatting);
 	TEST_RUN(test_queue_ring_and_scatter_gather);

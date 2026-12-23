@@ -208,7 +208,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
-				chipvpn_device_set_private_key(&vpn->device, key_b64);
+				if(!chipvpn_device_set_private_key(&vpn->device, key_b64)) {
+					LOG_FATAL("failed to set private key");
+					return;
+				}
+
 				continue;
 			}
 
@@ -334,11 +338,13 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 		}
 
 		if(section == COMMAND_PEER_SECTION) {
-			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
-			if(!peer) {
+			/* the lines of a peer section configure the last peer, chipvpn_list_back() of an empty list is its sentinel */
+			if(chipvpn_list_empty(&vpn->device.peers)) {
 				LOG_FATAL("no active peer for config key [%s]", key);
 				return;
 			}
+
+			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
 
 			if(strcmp(key, "ephemeral") == 0) {
 				peer->type = PEER_EPHEMERAL;
@@ -382,6 +388,12 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					LOG_FATAL("failed to add peer allow ip [%s]/%i", address, prefix);
 					return;
 				}
+
+				/* route the network to the peer right away */
+				if(!chipvpn_device_sync_peer(&vpn->device, peer)) {
+					LOG_FATAL("failed to index peer allow ip [%s]/%i", address, prefix);
+					return;
+				}
 				continue;
 			}
 
@@ -394,6 +406,12 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 				if(!chipvpn_peer_set_public_key(peer, key_b64)) {
 					LOG_FATAL("invalid peer public key [%s]", key_b64);
+					return;
+				}
+
+				/* file the peer under its key, so handshakes, valid: and remove: find it */
+				if(!chipvpn_device_sync_peer(&vpn->device, peer)) {
+					LOG_FATAL("failed to index peer public key [%s]", key_b64);
 					return;
 				}
 				continue;
@@ -448,7 +466,10 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 				entry.prefix = (uint8_t)prefix;
 
-				chipvpn_trie_insert(&peer->firewall_inbound, &entry, peer, NULL);
+				if(!chipvpn_trie_insert(&peer->firewall_inbound, &entry, peer, NULL)) {
+					LOG_FATAL("failed to insert firewall rule");
+					return;
+				}
 
 				continue;
 			}
@@ -477,14 +498,8 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 				entry.prefix = (uint8_t)prefix;
 
-				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer, NULL);
-
-				continue;
-			}
-
-			if(strcmp(key, "commit") == 0) {
-				if(!chipvpn_device_index_peer(&vpn->device, peer)) {
-					LOG_FATAL("unable to index peer");
+				if(!chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer, NULL)) {
+					LOG_FATAL("failed to insert firewall rule");
 					return;
 				}
 

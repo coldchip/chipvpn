@@ -20,7 +20,7 @@ echo "==> Building & running test_crypto (ASan)"
 "${BUILD_DIR}/test_crypto"
 
 echo "==> Building & running test_noise (ASan + simulated clock)"
-"${CC}" "${CFLAGS[@]}" -Wl,--wrap=chipvpn_get_tick -Wl,--wrap=chipvpn_tai64n "${ROOT_DIR}/tests/test_noise.c" "${LIB_SOURCES[@]}" -o "${BUILD_DIR}/test_noise"
+"${CC}" "${CFLAGS[@]}" -Wl,--wrap=chipvpn_get_tick -Wl,--wrap=chipvpn_tai64n -Wl,--wrap=chipvpn_secure_random "${ROOT_DIR}/tests/test_noise.c" "${LIB_SOURCES[@]}" -o "${BUILD_DIR}/test_noise"
 "${BUILD_DIR}/test_noise"
 
 echo "==> Building & running test_network (ASan)"

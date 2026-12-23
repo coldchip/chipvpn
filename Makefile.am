@@ -37,7 +37,7 @@ TESTS = $(check_PROGRAMS)
 
 tests_test_crypto_SOURCES   = tests/test_crypto.c $(LIB_SOURCES)
 tests_test_noise_SOURCES    = tests/test_noise.c $(LIB_SOURCES)
-tests_test_noise_LDFLAGS    = -Wl,--wrap=chipvpn_get_tick -Wl,--wrap=chipvpn_tai64n
+tests_test_noise_LDFLAGS    = -Wl,--wrap=chipvpn_get_tick -Wl,--wrap=chipvpn_tai64n -Wl,--wrap=chipvpn_secure_random
 tests_test_network_SOURCES  = tests/test_network.c $(LIB_SOURCES)
 tests_test_protocol_SOURCES = tests/test_protocol.c $(LIB_SOURCES)
 tests_test_random_SOURCES   = tests/test_random.c $(LIB_SOURCES)
