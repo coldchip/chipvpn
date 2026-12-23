@@ -145,11 +145,8 @@ uint32_t chipvpn_device_generate_index(chipvpn_device_t *device) {
 			continue;
 		}
 
-		if(chipvpn_device_lookup_peer_by_handshake(device, index) != NULL) {
-			continue;
-		}
-
-		if(chipvpn_device_lookup_peer_by_session(device, NULL, index) != NULL) {
+		/* an expired index stays filed until its peer's next handshake, handing it out again would hide the new owner */
+		if(chipvpn_hashtable_lookup(&device->peers_index, index) != NULL) {
 			continue;
 		}
 

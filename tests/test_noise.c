@@ -27,6 +27,21 @@ void __wrap_chipvpn_tai64n(uint8_t *output) {
 	}
 }
 
+/* via -Wl,--wrap=chipvpn_secure_random: a non zero forced_random is the next 4 byte value, the index a test wants drawn */
+static uint32_t forced_random = 0U;
+
+bool __real_chipvpn_secure_random(uint8_t *buf, int size);
+
+bool __wrap_chipvpn_secure_random(uint8_t *buf, int size) {
+	if(forced_random != 0U && size == (int)sizeof(forced_random)) {
+		memcpy(buf, &forced_random, sizeof(forced_random));
+		forced_random = 0U;
+		return true;
+	}
+
+	return __real_chipvpn_secure_random(buf, size);
+}
+
 /* build handshake packets like the send path in peer.c: the noise message, then mac1 & mac2 */
 static int produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer, chipvpn_packet_auth_t *packet) {
 	int status = chipvpn_noise_produce_connect(device, peer, packet);
@@ -468,6 +483,26 @@ static void test_device_index_generation_and_lookups(void) {
 	fixture_cleanup(&fx);
 }
 
+static void test_device_index_not_reused_while_filed(void) {
+	handshake_fixture_t fx;
+	fixture_init(&fx);
+
+	/* an index stays filed after it leaves the handshake, until the peer files its indices again */
+	const uint32_t index = 0x5eed1234U;
+	fx.p_on_s->handshake.inbound_id = index;
+	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s));
+	fx.p_on_s->handshake.inbound_id = 0U;
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_handshake(&fx.s_dev, index) == NULL);
+	TEST_ASSERT(chipvpn_hashtable_lookup(&fx.s_dev.peers_index, index) != NULL);
+
+	/* so it isn't handed out again, a new owner would sit behind the old entry and never be found */
+	forced_random = index;
+	uint32_t fresh = chipvpn_device_generate_index(&fx.s_dev);
+	TEST_ASSERT(forced_random == 0U && fresh != 0U && fresh != index);
+
+	fixture_cleanup(&fx);
+}
+
 static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	chipvpn_peer_t *ephem = chipvpn_peer_create();
 	ephem->type        = PEER_EPHEMERAL;
@@ -519,6 +554,7 @@ int main(void) {
 	TEST_RUN(test_session_rotation_prev_current_next);
 	TEST_RUN(test_simultaneous_initiation_glare);
 	TEST_RUN(test_device_index_generation_and_lookups);
+	TEST_RUN(test_device_index_not_reused_while_filed);
 	TEST_RUN(test_peer_ack_keepalive_rekey_and_ephemeral_expiry);
 	TEST_SUMMARY("test_noise");
 	return 0;
