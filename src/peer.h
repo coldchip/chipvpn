@@ -139,21 +139,6 @@ static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) {
 #define PEER_CONFIRM(peer)   TIMER_DUE(PEER_CONFIRM_AT(peer))
 #define PEER_EXPIRE(peer)    TIMER_DUE(PEER_EXPIRE_AT(peer))
 
-/* ack state transitions */
-#define PEER_ACK_CLEAR(peer, state) do { \
-	if((peer)->ack_state == (state)) { \
-		(peer)->ack_state = PEER_ACK_IDLE; \
-		(peer)->last_ack  = 0ULL; \
-	} \
-} while(0)
-
-#define PEER_ACK_ARM(peer, state) do { \
-	if((peer)->ack_state != (state)) { \
-		(peer)->ack_state = (state); \
-		(peer)->last_ack  = chipvpn_get_tick(); \
-	} \
-} while(0)
-
 enum {
 	PEER_ACK_IDLE,
 	PEER_ACK_OWE_TX,
@@ -239,6 +224,9 @@ bool                    chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const cha
 bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port);
 bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
+
+bool                    chipvpn_peer_ack_clear(chipvpn_peer_t *peer, int state);
+bool                    chipvpn_peer_ack_arm(chipvpn_peer_t *peer, int state);
 
 uint64_t                chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
 

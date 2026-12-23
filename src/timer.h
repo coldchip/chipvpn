@@ -18,7 +18,7 @@ extern "C"
  * freed once the heap is empty again. a zeroed node is in no heap.
  */
 
-typedef struct chipvpn_timer_node {
+typedef struct {
 	void *value;
 	/* the tick the timer is due at */
 	uint64_t at;

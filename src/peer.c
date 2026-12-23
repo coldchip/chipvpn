@@ -42,7 +42,7 @@ bool chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chip
 	/* update timers and clear pending passive keepalive */
 	peer->last_transmission = chipvpn_get_tick();
 	peer->last_initiation   = chipvpn_get_tick();
-	PEER_ACK_CLEAR(peer, PEER_ACK_OWE_RX);
+	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_RX);
 
 	LOG_DEBUG("%p says: keying to [%s]:%u\n", peer, chipvpn_address_to_char(address), address->port);
 
@@ -64,7 +64,7 @@ bool chipvpn_peer_send_auth_reply(chipvpn_peer_t *peer, chipvpn_device_t *device
 
 	/* update timers and clear pending passive keepalive */
 	peer->last_transmission = chipvpn_get_tick();
-	PEER_ACK_CLEAR(peer, PEER_ACK_OWE_RX);
+	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_RX);
 
 	LOG_DEBUG("%p says: replying auth to [%s]:%u\n", peer, chipvpn_address_to_char(address), address->port);
 
@@ -102,7 +102,7 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 	}
 
 	/* disarm PEER_ACK_OWE_RX because we sent a keepalive */
-	PEER_ACK_CLEAR(peer, PEER_ACK_OWE_RX);
+	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_RX);
 
 	/* any outbound packet is considered sending a keepalive packet */
 	peer->last_transmission = chipvpn_get_tick();
@@ -134,7 +134,7 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 
 	chipvpn_noise_derive_session(&peer->keyring, &peer->handshake, initiator);
 	peer->address = *address;
-	PEER_ACK_CLEAR(peer, PEER_ACK_OWE_TX);
+	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_TX);
 
 	if(initiator) {
 		chipvpn_noise_promote_session(&peer->keyring);
@@ -194,6 +194,27 @@ bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
 	}
 
 	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
+}
+
+/* ack state transitions */
+bool chipvpn_peer_ack_clear(chipvpn_peer_t *peer, int state) {
+	if(peer->ack_state != state) {
+		return false;
+	}
+
+	peer->ack_state = PEER_ACK_IDLE;
+	peer->last_ack  = 0ULL;
+	return true;
+}
+
+bool chipvpn_peer_ack_arm(chipvpn_peer_t *peer, int state) {
+	if(peer->ack_state == state) {
+		return false;
+	}
+
+	peer->ack_state = state;
+	peer->last_ack  = chipvpn_get_tick();
+	return true;
 }
 
 uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {

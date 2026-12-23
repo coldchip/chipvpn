@@ -239,13 +239,14 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	/* keepalive packet, update timers */
 	if(payload_size == 0) {
 		/* disarm PEER_ACK_OWE_TX because we received a keepalive */
-		PEER_ACK_CLEAR(peer, PEER_ACK_OWE_TX);
+		chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_TX);
 		return;
 	}
 
 	/* we owe remote a keepalive packet */
-	PEER_ACK_ARM(peer, PEER_ACK_OWE_RX);
-	chipvpn_device_wake_peer(&vpn->device, peer);
+	if(chipvpn_peer_ack_arm(peer, PEER_ACK_OWE_RX)) {
+		chipvpn_device_wake_peer(&vpn->device, peer);
+	}
 
 	/* unpad plaintext to ip total length */
 	size_t unpadded = chipvpn_packet_unpad_ip(payload, payload_size);
@@ -356,8 +357,9 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		}
 
 		/* remote peer owe us a keepalive or a packet */
-		PEER_ACK_ARM(peer, PEER_ACK_OWE_TX);
-		chipvpn_device_wake_peer(&vpn->device, peer);
+		if(chipvpn_peer_ack_arm(peer, PEER_ACK_OWE_TX)) {
+			chipvpn_device_wake_peer(&vpn->device, peer);
+		}
 
 		/* any outbound packet is considered sending a keepalive packet */
 		peer->last_transmission = chipvpn_get_tick();
