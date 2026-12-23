@@ -84,9 +84,14 @@ static uint32_t chipvpn_device_pubkey_hash(chipvpn_device_t *device, const uint8
 	return hash;
 }
 
-/* add a new peer, it gets its public key and allowed ips once it is on the device */
 bool chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+	/* a public key names one peer, a peer without a key yet gets one later */
+	if(chipvpn_peer_has_public_key(peer) && chipvpn_device_lookup_peer_by_pubkey(device, peer->static_public)) {
+		return false;
+	}
+
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
+	peer->device = device;
 
 	if(!chipvpn_device_index_peer(device, peer, NULL)) {
 		chipvpn_device_remove_peer(device, peer);
@@ -96,9 +101,8 @@ bool chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	return true;
 }
 
-/* take the peer off the device it was added to, removing it a second time does nothing */
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
-	if(!peer->node.next) {
+	if(peer->device != device) {
 		return;
 	}
 
@@ -111,18 +115,21 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
 	chipvpn_hashtable_remove(&device->pubkeys, &peer->pubkey);
 	chipvpn_list_remove(&peer->node);
 
-	/* a cleared list node marks a peer that is on no device */
-	peer->node.next     = NULL;
-	peer->node.previous = NULL;
+	peer->device = NULL;
 }
 
 /*
- * file a peer of the device under its public key and the indices of its handshake and sessions, call it after setting
- * a new public key or handshake index. an index stays filed while it moves from the handshake to a session, and after
+ * file the peer under its public key and the indices of its handshake and sessions, call it after setting a new
+ * public key or handshake index. an index stays filed while it moves from the handshake to a session, and after
  * that session ends until the next call, so lookups check that it is still in use and it is never handed out twice.
  * a network, NULL for none, is added to the allowed ips of the peer, refused when the prefix is longer than the address.
  */
 bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer, const chipvpn_address_t *network) {
+	/* only peers added to this device, so removing them clears every entry */
+	if(peer->device != device) {
+		return false;
+	}
+
 	const uint32_t index[PEER_MAX_INDICES] = {
 		peer->handshake.inbound_id,
 		peer->keyring.prev.inbound.id,

@@ -147,17 +147,17 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 	return true;
 }
 
-/* the peer must have been added to device, the network goes into its allowed ips */
-bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *address, uint8_t prefix) {
+/* the peer must have been added to a device, the network goes into the device's allowed ips */
+bool chipvpn_peer_add_allowip(chipvpn_peer_t *peer, const char *address, uint8_t prefix) {
 	chipvpn_address_t network = {0};
 
-	if(!chipvpn_address_set_ip(&network, address)) {
+	if(!peer->device || !chipvpn_address_set_ip(&network, address)) {
 		return false;
 	}
 
 	network.prefix = prefix;
 
-	return chipvpn_device_index_peer(device, peer, &network);
+	return chipvpn_device_index_peer(peer->device, peer, &network);
 }
 
 bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16_t port) {
@@ -179,8 +179,8 @@ bool chipvpn_peer_has_public_key(chipvpn_peer_t *peer) {
 	return chipvpn_peer_key_set(peer->static_public);
 }
 
-/* the peer must have been added to device, a public key names one peer, so a key another peer of the device has is refused */
-bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, chipvpn_device_t *device, const char *key) {
+/* a public key names one peer, so a key another peer of the device has is refused */
+bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key) {
 	/* 44 characters without padding decode to 33 bytes */
 	uint8_t public[CURVE25519_KEY_SIZE + 1];
 
@@ -188,15 +188,17 @@ bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, chipvpn_device_t *device,
 		return false;
 	}
 
-	chipvpn_peer_t *other = chipvpn_device_lookup_peer_by_pubkey(device, public);
-	if(other && other != peer) {
-		return false;
+	if(peer->device) {
+		chipvpn_peer_t *other = chipvpn_device_lookup_peer_by_pubkey(peer->device, public);
+		if(other && other != peer) {
+			return false;
+		}
 	}
 
 	memcpy(peer->static_public, public, CURVE25519_KEY_SIZE);
 
 	/* file the peer under its new key */
-	return chipvpn_device_index_peer(device, peer, NULL);
+	return !peer->device || chipvpn_device_index_peer(peer->device, peer, NULL);
 }
 
 bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
