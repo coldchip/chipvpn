@@ -47,20 +47,18 @@ extern "C"
 
 /* functions, so each argument is evaluated once however deep they nest */
 static inline uint64_t chipvpn_timer_or(uint64_t a, uint64_t b) {
+	/* the earlier tick: TIMER_DUE(or(a, b)) if and only if TIMER_DUE(a) || TIMER_DUE(b) */
 	return a < b ? a : b;
 }
 
 static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) {
+	/* the later tick: TIMER_DUE(and(a, b)) if and only if TIMER_DUE(a) && TIMER_DUE(b) */
 	return a > b ? a : b;
 }
 
-/* at, while cond holds */
 #define TIMER_WHEN(cond, at) ((cond) ? (at) : TIMER_NEVER)
-/* the earlier event, TIMER_NEVER is the latest tick so an event that isn't armed never wins */
 #define TIMER_OR(a, b)       chipvpn_timer_or((a), (b))
-/* the later event, both have to come, so an event that isn't armed keeps it at TIMER_NEVER */
 #define TIMER_AND(a, b)      chipvpn_timer_and((a), (b))
-/* whether the event's tick has come */
 #define TIMER_DUE(at)        GTEQ(chipvpn_get_tick(), (at))
 
 /* sub-trigger event times */
@@ -78,7 +76,7 @@ static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) {
 
 #define PEER_PERIODIC_REKEY_AT(peer) TIMER_WHEN( \
 	PEER_INITIATOR(peer), \
-	SESSION_FRESH(&(peer)->keyring.curr) ? SESSION_NEXT_STALE(&(peer)->keyring.curr) : TIMER_NOW \
+	SESSION_NEXT_STALE(&(peer)->keyring.curr) \
 )
 
 #define PEER_PERIODIC_KEEPALIVE_AT(peer) TIMER_WHEN( \
@@ -89,7 +87,7 @@ static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) {
 
 #define SESSION_EXPIRE_AT(s) TIMER_WHEN( \
 	(s)->last_created != 0ULL, \
-	SESSION_ACTIVE(s) ? SESSION_NEXT_INACTIVE(s) : TIMER_NOW \
+	SESSION_NEXT_INACTIVE(s) \
 )
 
 /* top-level event times */
@@ -240,7 +238,7 @@ bool                    chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const ch
 bool                    chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key);
 bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key);
 
-void                    chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
+uint64_t                chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
 
 void                    chipvpn_peer_free(chipvpn_peer_t *peer);
 
