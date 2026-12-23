@@ -179,6 +179,30 @@ typedef struct chipvpn_peer {
 	uint64_t delta_rx;
 } chipvpn_peer_t;
 
+/*
+ * chipvpn_peer_config_t, declared in device.h for chipvpn_device_add_peer(): a peer as a config section describes it.
+ * the public key names the peer, the other fields are only applied when they are set, and the networks are added to
+ * the ones the peer has.
+ */
+struct chipvpn_peer_config {
+	uint8_t public[CURVE25519_KEY_SIZE];
+	bool ephemeral;
+	/* set when it has an address type, a port makes the peer an initiator */
+	chipvpn_address_t endpoint;
+	bool psk_set;
+	uint8_t psk[BLAKE2S_HASH_SIZE];
+	bool keepalive_set;
+	/* in ms, 0 turns it off */
+	uint32_t keepalive;
+	/* allowed ips, and the destinations and sources the firewall allows */
+	chipvpn_address_t *allowedips;
+	size_t allowedips_size;
+	chipvpn_address_t *inbound;
+	size_t inbound_size;
+	chipvpn_address_t *outbound;
+	size_t outbound_size;
+};
+
 chipvpn_peer_t         *chipvpn_peer_create();
 
 bool                    chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);
