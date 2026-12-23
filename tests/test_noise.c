@@ -62,12 +62,10 @@ static void fixture_init(handshake_fixture_t *fx) {
 	TEST_ASSERT(chipvpn_noise_generate_keypair(c_pub, c_priv));
 	TEST_ASSERT(chipvpn_noise_generate_keypair(s_pub, s_priv));
 
-	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
-	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
+	char c_priv_b64[64] = {0};
+	char s_priv_b64[64] = {0};
 	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
-	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
 	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
-	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
 
 	TEST_ASSERT(chipvpn_device_set_private_key(&fx->c_dev, c_priv_b64));
 	TEST_ASSERT(chipvpn_device_set_private_key(&fx->s_dev, s_priv_b64));
@@ -75,20 +73,29 @@ static void fixture_init(handshake_fixture_t *fx) {
 	TEST_ASSERT(chipvpn_ratelimit_init(&fx->c_dev.ratelimit));
 	TEST_ASSERT(chipvpn_ratelimit_init(&fx->s_dev.ratelimit));
 
-	fx->p_on_c = chipvpn_peer_create();
-	fx->p_on_s = chipvpn_peer_create();
+	chipvpn_peer_config_t on_c = {0}, on_s = {0};
+	memcpy(on_c.public, s_pub, sizeof(on_c.public));
+	memcpy(on_s.public, c_pub, sizeof(on_s.public));
+
+	fx->p_on_c = chipvpn_device_add_peer(&fx->c_dev, &on_c);
+	fx->p_on_s = chipvpn_device_add_peer(&fx->s_dev, &on_s);
 	TEST_ASSERT(fx->p_on_c && fx->p_on_s);
-
-	TEST_ASSERT(chipvpn_peer_set_public_key(fx->p_on_c, s_pub_b64));
-	TEST_ASSERT(chipvpn_peer_set_public_key(fx->p_on_s, c_pub_b64));
-
-	TEST_ASSERT(chipvpn_device_add_peer(&fx->c_dev, fx->p_on_c));
-	TEST_ASSERT(chipvpn_device_add_peer(&fx->s_dev, fx->p_on_s));
 
 	TEST_ASSERT(chipvpn_address_set_ip(&fx->c_addr, "198.51.100.2"));
 	fx->c_addr.port = 41234;
 	TEST_ASSERT(chipvpn_address_set_ip(&fx->s_addr, "203.0.113.1"));
 	fx->s_addr.port = 51820;
+}
+
+/* add the peer with public, or update it, giving it ip/prefix as an allowed ip */
+static chipvpn_peer_t *add_allowed(chipvpn_device_t *device, const uint8_t *public, const char *ip, uint8_t prefix) {
+	chipvpn_address_t network = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&network, ip));
+	network.prefix = prefix;
+
+	chipvpn_peer_config_t config = { .allowedips = &network, .allowedips_size = 1 };
+	memcpy(config.public, public, sizeof(config.public));
+	return chipvpn_device_add_peer(device, &config);
 }
 
 static void fixture_cleanup(handshake_fixture_t *fx) {
@@ -104,13 +111,14 @@ static void test_normal_handshake_and_psk(void) {
 	handshake_fixture_t fx;
 	fixture_init(&fx);
 
-	uint8_t psk[32];
-	memset(psk, 0xA5, sizeof(psk));
-	char psk_b64[64] = {0};
-	b64_encode(psk, sizeof(psk), (uint8_t *)psk_b64);
-	TEST_ASSERT(chipvpn_peer_set_psk(fx.p_on_c, psk_b64));
-	TEST_ASSERT(chipvpn_peer_set_psk(fx.p_on_s, psk_b64));
-	TEST_ASSERT(!chipvpn_peer_set_psk(fx.p_on_c, "too_short"));
+	/* a config with the key of a peer updates it, here with a psk */
+	chipvpn_peer_config_t with_psk = { .psk_set = true };
+	memset(with_psk.psk, 0xA5, sizeof(with_psk.psk));
+	memcpy(with_psk.public, fx.p_on_c->static_public, sizeof(with_psk.public));
+	TEST_ASSERT(chipvpn_device_add_peer(&fx.c_dev, &with_psk) == fx.p_on_c);
+	memcpy(with_psk.public, fx.p_on_s->static_public, sizeof(with_psk.public));
+	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, &with_psk) == fx.p_on_s);
+	TEST_ASSERT(memcmp(fx.p_on_c->psk, fx.p_on_s->psk, sizeof(fx.p_on_c->psk)) == 0 && fx.p_on_c->psk[0] == 0xA5);
 
 	chipvpn_packet_auth_t auth;
 	chipvpn_packet_auth_reply_t reply;
@@ -394,7 +402,7 @@ static void test_session_rotation_prev_current_next(void) {
 	fx.p_on_s->keyring.next.inbound.id   = 202U;
 
 	/* indices set by hand must be filed, as chipvpn_noise_produce_connect/reply() do for new ones */
-	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s, NULL));
+	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s));
 
 	/* all three slots lookup properly before & after promotion */
 	chipvpn_noise_session_t *found = NULL;
@@ -442,7 +450,7 @@ static void test_device_index_generation_and_lookups(void) {
 	handshake_fixture_t fx;
 	fixture_init(&fx);
 
-	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.2", 32));
+	TEST_ASSERT(add_allowed(&fx.s_dev, fx.p_on_s->static_public, "10.99.0.2", 32) == fx.p_on_s);
 
 	for(int i = 0; i < 32; i++) {
 		uint32_t idx = chipvpn_device_generate_index(&fx.s_dev);
@@ -464,15 +472,14 @@ static void test_device_routing_and_peer_tables(void) {
 	handshake_fixture_t fx;
 	fixture_init(&fx);
 
-	chipvpn_peer_t *other = chipvpn_peer_create();
-	chipvpn_peer_t *twin  = chipvpn_peer_create();
-	TEST_ASSERT(other && twin);
-	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, other));
-	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, twin));
+	uint8_t other_pub[32], again_pub[32], priv[32];
+	TEST_ASSERT(chipvpn_noise_generate_keypair(other_pub, priv));
+	TEST_ASSERT(chipvpn_noise_generate_keypair(again_pub, priv));
 
 	/* the longest allowed ip wins, so only other may send from 10.99.1.5 */
-	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.0", 16));
-	TEST_ASSERT(chipvpn_peer_add_allowip(other, "10.99.1.0", 24));
+	TEST_ASSERT(add_allowed(&fx.s_dev, fx.p_on_s->static_public, "10.99.0.0", 16) == fx.p_on_s);
+	chipvpn_peer_t *other = add_allowed(&fx.s_dev, other_pub, "10.99.1.0", 24);
+	TEST_ASSERT(other && other != fx.p_on_s);
 
 	chipvpn_address_t inner = {0}, outer = {0};
 	TEST_ASSERT(chipvpn_address_set_ip(&inner, "10.99.1.5"));
@@ -480,31 +487,19 @@ static void test_device_routing_and_peer_tables(void) {
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &inner) == other);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &outer) == fx.p_on_s);
 
-	/* a peer that is not on a device has no allowed ips to add to */
-	chipvpn_peer_t *loose = chipvpn_peer_create();
-	TEST_ASSERT(loose && !chipvpn_peer_add_allowip(loose, "10.99.3.0", 24));
-	chipvpn_peer_free(loose);
+	/* a public key names one peer, so a config with the key of a peer updates that peer */
+	TEST_ASSERT(add_allowed(&fx.s_dev, other_pub, "10.99.3.0", 24) == other);
+	TEST_ASSERT(chipvpn_list_size(&fx.s_dev.peers) == 2);
+	chipvpn_address_t third = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&third, "10.99.3.7"));
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &third) == other);
 
-	/* a public key names one peer, so a second peer can't take the key of another */
-	char key_b64[64] = {0};
-	b64_encode(fx.c_dev.static_public, CURVE25519_KEY_SIZE, (uint8_t *)key_b64);
-	TEST_ASSERT(!chipvpn_peer_has_public_key(twin));
-	TEST_ASSERT(!chipvpn_peer_set_public_key(twin, key_b64));
-	TEST_ASSERT(!chipvpn_peer_has_public_key(twin));
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == fx.p_on_s);
-
-	/* nor can a peer that already has the key be added to the device a second time */
-	chipvpn_peer_t *copy = chipvpn_peer_create();
-	TEST_ASSERT(copy && chipvpn_peer_set_public_key(copy, key_b64));
-	TEST_ASSERT(!chipvpn_device_add_peer(&fx.s_dev, copy));
-	chipvpn_peer_free(copy);
-
-	/* an all zero key stands for none, and a key that decodes to 33 bytes is refused before it is copied */
-	uint8_t psk_before[sizeof(twin->psk)];
-	memcpy(psk_before, twin->psk, sizeof(psk_before));
-	TEST_ASSERT(!chipvpn_peer_set_public_key(twin, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
-	TEST_ASSERT(!chipvpn_peer_set_public_key(twin, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
-	TEST_ASSERT(memcmp(psk_before, twin->psk, sizeof(psk_before)) == 0);
+	/* an all zero key stands for none, and a new peer with a network longer than its address is not added */
+	chipvpn_peer_config_t none = {0};
+	TEST_ASSERT(chipvpn_device_add_peer(&fx.s_dev, &none) == NULL);
+	TEST_ASSERT(add_allowed(&fx.s_dev, again_pub, "10.99.4.0", 33) == NULL);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, again_pub) == NULL);
+	TEST_ASSERT(chipvpn_list_size(&fx.s_dev.peers) == 2 && fx.s_dev.pubkeys.count == 2);
 
 	/* a session index stays reachable as it moves from the handshake to the next and current session */
 	chipvpn_packet_auth_t auth;
@@ -538,14 +533,17 @@ static void test_device_routing_and_peer_tables(void) {
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&fx.s_dev, &outer) == NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_handshake(&fx.s_dev, fx.p_on_s->handshake.inbound_id) == NULL);
-	TEST_ASSERT(chipvpn_peer_set_public_key(twin, key_b64));
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == twin);
+	chipvpn_peer_config_t again = {0};
+	memcpy(again.public, fx.c_dev.static_public, sizeof(again.public));
+	chipvpn_peer_t *fresh = chipvpn_device_add_peer(&fx.s_dev, &again);
+	TEST_ASSERT(fresh && fresh != fx.p_on_s);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&fx.s_dev, fx.c_dev.static_public) == fresh);
 
 	chipvpn_device_remove_peer(&fx.s_dev, other);
-	chipvpn_device_remove_peer(&fx.s_dev, twin);
+	chipvpn_device_remove_peer(&fx.s_dev, fresh);
 	TEST_ASSERT(fx.s_dev.pubkeys.count == 0 && fx.s_dev.indices.count == 0 && fx.s_dev.allowedips.root4 == NULL);
 	chipvpn_peer_free(other);
-	chipvpn_peer_free(twin);
+	chipvpn_peer_free(fresh);
 
 	fixture_cleanup(&fx);
 }
@@ -563,7 +561,8 @@ static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 
 	/* permanent initiator peer rekey & keepalive predicates */
 	chipvpn_peer_t *perm = chipvpn_peer_create();
-	TEST_ASSERT(chipvpn_peer_set_endpoint(perm, "203.0.113.5", 51820));
+	TEST_ASSERT(chipvpn_address_set_ip(&perm->endpoint, "203.0.113.5"));
+	perm->endpoint.port = 51820;
 	TEST_ASSERT(PEER_INITIATOR(perm));
 	TEST_ASSERT(PEER_REKEY(perm));
 

@@ -84,21 +84,83 @@ static uint32_t chipvpn_device_pubkey_hash(chipvpn_device_t *device, const uint8
 	return hash;
 }
 
-bool chipvpn_device_add_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
-	/* a public key names one peer, a peer without a key yet gets one later */
-	if(chipvpn_peer_has_public_key(peer) && chipvpn_device_lookup_peer_by_pubkey(device, peer->static_public)) {
-		return false;
+/* set what the config sets and add its networks, a network longer than its address is refused */
+static bool chipvpn_device_configure_peer(chipvpn_device_t *device, chipvpn_peer_t *peer, const chipvpn_peer_config_t *config) {
+	if(config->ephemeral) {
+		peer->type = PEER_EPHEMERAL;
 	}
+
+	if(config->endpoint.type != CHIPVPN_ADDRESS_NONE) {
+		peer->endpoint = config->endpoint;
+	}
+
+	if(config->psk_set) {
+		memcpy(peer->psk, config->psk, sizeof(peer->psk));
+	}
+
+	if(config->keepalive_set) {
+		peer->keepalive = config->keepalive;
+	}
+
+	for(size_t i = 0; i < config->allowedips_size; i++) {
+		if(!chipvpn_trie_insert(&device->allowedips, &config->allowedips[i], peer, &peer->allowedips)) {
+			return false;
+		}
+	}
+
+	for(size_t i = 0; i < config->inbound_size; i++) {
+		if(!chipvpn_trie_insert(&peer->firewall_inbound, &config->inbound[i], peer, NULL)) {
+			return false;
+		}
+	}
+
+	for(size_t i = 0; i < config->outbound_size; i++) {
+		if(!chipvpn_trie_insert(&peer->firewall_outbound, &config->outbound[i], peer, NULL)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/*
+ * add the peer a config describes, or update the peer that already has its public key, as a public key names one
+ * peer. NULL when the key is all zero, a network is longer than its address or memory runs out, a new peer is then
+ * not added and an update may have been applied in part.
+ */
+chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device, const chipvpn_peer_config_t *config) {
+	static const uint8_t none[CURVE25519_KEY_SIZE] = {0};
+
+	if(memcmp(config->public, none, sizeof(none)) == 0) {
+		return NULL;
+	}
+
+	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(device, config->public);
+	if(peer) {
+		return chipvpn_device_configure_peer(device, peer, config) ? peer : NULL;
+	}
+
+	peer = chipvpn_peer_create();
+	if(!peer) {
+		return NULL;
+	}
+
+	memcpy(peer->static_public, config->public, sizeof(peer->static_public));
+
+	/* the ipc confirmation timers start when the peer is added */
+	peer->last_ipc_tx = chipvpn_get_tick();
+	peer->last_ipc_rx = peer->last_ipc_tx;
 
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
 	peer->device = device;
 
-	if(!chipvpn_device_index_peer(device, peer, NULL)) {
+	if(!chipvpn_device_index_peer(device, peer) || !chipvpn_device_configure_peer(device, peer, config)) {
 		chipvpn_device_remove_peer(device, peer);
-		return false;
+		chipvpn_peer_free(peer);
+		return NULL;
 	}
 
-	return true;
+	return peer;
 }
 
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
@@ -119,12 +181,12 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
 }
 
 /*
- * file the peer under its public key and the indices of its handshake and sessions, call it after setting a new
- * public key or handshake index. an index stays filed while it moves from the handshake to a session, and after
- * that session ends until the next call, so lookups check that it is still in use and it is never handed out twice.
- * a network, NULL for none, is added to the allowed ips of the peer, refused when the prefix is longer than the address.
+ * file the peer under its public key and the indices of its handshake and sessions, chipvpn_device_add_peer() calls
+ * it for a new peer and noise for every new handshake index. an index stays filed while it moves from the handshake
+ * to a session, and after that session ends until the next call, so lookups check that it is still in use and it is
+ * never handed out twice.
  */
-bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer, const chipvpn_address_t *network) {
+bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	/* only peers added to this device, so removing them clears every entry */
 	if(peer->device != device) {
 		return false;
@@ -152,11 +214,6 @@ bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer, c
 		if(index[i] != 0U && !chipvpn_hashtable_insert(&device->indices, &peer->index[i], index[i], peer)) {
 			success = false;
 		}
-	}
-
-	/* allowed ips are only added, they come off with the peer */
-	if(network && !chipvpn_trie_insert(&device->allowedips, network, peer, &peer->allowedips)) {
-		success = false;
 	}
 
 	return success;

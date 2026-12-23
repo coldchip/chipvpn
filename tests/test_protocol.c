@@ -669,22 +669,21 @@ static void test_config_known_key_updates_peer(void) {
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, pub) == peer);
 	TEST_ASSERT(peer->keepalive == 25000U);
 
-	/* lines after public: apply to it, the lines before went to the new peer that was dropped */
+	/* every line of the section applies to it, the ones before public: too, and the earlier networks stay */
 	chipvpn_address_t a = {0}, b = {0}, c = {0};
 	TEST_ASSERT(chipvpn_address_set_ip(&a, "10.8.0.2") && chipvpn_address_set_ip(&b, "10.8.0.3") && chipvpn_address_set_ip(&c, "10.9.0.1"));
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &a) == peer);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &b) == peer);
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &c) == NULL);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &c) == peer);
 
-	/* a peer that already has a key can't take the key of another peer */
+	/* a section names one peer, so a second public key fails the section and it adds nothing */
 	snprintf(cmd, sizeof(cmd), "section:peer\npublic:%s\npublic:%s\n", other_b64, pub_b64);
 	chipvpn_config_command(&n.vpn, cmd);
-	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 2);
-	chipvpn_peer_t *second = chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, other);
-	TEST_ASSERT(second != NULL && second != peer);
+	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 1);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, other) == NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, pub) == peer);
 
-	/* once every peer is removed, peer lines have no peer to go to and change nothing */
+	/* once the peer is removed, peer lines have no peer to go to and change nothing */
 	snprintf(cmd, sizeof(cmd), "remove:%s\nremove:%s\n", pub_b64, other_b64);
 	chipvpn_config_command(&n.vpn, cmd);
 	TEST_ASSERT(chipvpn_list_empty(&n.vpn.device.peers));
@@ -694,6 +693,63 @@ static void test_config_known_key_updates_peer(void) {
 	chipvpn_config_command(&n.vpn, "keepalive:25\n");
 	chipvpn_config_command(&n.vpn, "ephemeral:1\n");
 	TEST_ASSERT(memcmp(&before, &n.vpn, sizeof(before)) == 0);
+
+	node_cleanup(&n);
+}
+
+static void test_config_peer_section_takes_effect_whole(void) {
+	userspace_node_t n;
+	node_init(&n);
+
+	uint8_t pub[32], late[32];
+	char pub_b64[64], late_b64[64], cmd[512];
+	new_key(pub, pub_b64);
+	new_key(late, late_b64);
+	chipvpn_address_t v4 = {0}, v6 = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&v4, "10.7.0.1") && chipvpn_address_set_ip(&v6, "fd07::1"));
+
+	/* a line that fails drops its section, so no peer is left half configured */
+	snprintf(cmd, sizeof(cmd), "section:peer\naddress:1.1.1.1:333\nallow:10.7.0.0/33\npublic:%s\n", pub_b64);
+	chipvpn_config_command(&n.vpn, cmd);
+	TEST_ASSERT(chipvpn_list_empty(&n.vpn.device.peers));
+
+	/* keys and psks of 44 characters without padding are refused, they would decode to 33 bytes */
+	snprintf(cmd, sizeof(cmd), "section:peer\npublic:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
+	chipvpn_config_command(&n.vpn, cmd);
+	snprintf(cmd, sizeof(cmd), "section:peer\npsk:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\npublic:%s\n", pub_b64);
+	chipvpn_config_command(&n.vpn, cmd);
+	TEST_ASSERT(chipvpn_list_empty(&n.vpn.device.peers));
+
+	/* a section without a public key is dropped at the next section, the lines before public: apply with it */
+	snprintf(cmd, sizeof(cmd), "section:peer\nallow:10.7.0.0/16\nsection:peer\nkeepalive:25\nallow:[fd07::]/64\npublic:%s\n", pub_b64);
+	chipvpn_config_command(&n.vpn, cmd);
+	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 1);
+	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, pub);
+	TEST_ASSERT(peer != NULL && peer->keepalive == 25000U);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v4) == NULL);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v6) == peer);
+
+	/* over ipc a section arrives one line per command, it takes effect once its public key is there */
+	const char *lines[] = { "section:peer\n", "ephemeral:1\n", NULL, "allow:10.7.0.0/16\n" };
+	char public_line[128];
+	snprintf(public_line, sizeof(public_line), "public:%s\n", late_b64);
+	lines[2] = public_line;
+	chipvpn_config_command(&n.vpn, lines[0]);
+	chipvpn_config_command(&n.vpn, lines[1]);
+	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 1);
+	chipvpn_config_command(&n.vpn, lines[2]);
+	chipvpn_peer_t *eph = chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, late);
+	TEST_ASSERT(eph != NULL && eph->type == PEER_EPHEMERAL);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v4) == NULL);
+	chipvpn_config_command(&n.vpn, lines[3]);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v4) == eph);
+
+	/* lines after the peer of the open section was removed don't bring it back */
+	snprintf(cmd, sizeof(cmd), "remove:%s\n", late_b64);
+	chipvpn_config_command(&n.vpn, cmd);
+	chipvpn_config_command(&n.vpn, "keepalive:30\n");
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, late) == NULL);
+	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 1);
 
 	node_cleanup(&n);
 }
@@ -780,6 +836,7 @@ int main(void) {
 	TEST_RUN(test_ephemeral_peer_expiry);
 	TEST_RUN(test_ipc_key_commands);
 	TEST_RUN(test_config_known_key_updates_peer);
+	TEST_RUN(test_config_peer_section_takes_effect_whole);
 	TEST_RUN(test_real_udp_and_ipc_sockets);
 	TEST_SUMMARY("test_protocol");
 	return 0;
