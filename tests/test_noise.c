@@ -75,15 +75,16 @@ static void fixture_init(handshake_fixture_t *fx) {
 	TEST_ASSERT(chipvpn_ratelimit_init(&fx->c_dev.ratelimit));
 	TEST_ASSERT(chipvpn_ratelimit_init(&fx->s_dev.ratelimit));
 
-	fx->p_on_c = chipvpn_peer_create();
-	fx->p_on_s = chipvpn_peer_create();
+	/* as config.c does for section:peer and public: */
+	fx->p_on_c = chipvpn_device_add_peer(&fx->c_dev);
+	fx->p_on_s = chipvpn_device_add_peer(&fx->s_dev);
 	TEST_ASSERT(fx->p_on_c && fx->p_on_s);
 
 	TEST_ASSERT(chipvpn_peer_set_public_key(fx->p_on_c, s_pub_b64));
 	TEST_ASSERT(chipvpn_peer_set_public_key(fx->p_on_s, c_pub_b64));
 
-	chipvpn_list_insert(chipvpn_list_end(&fx->c_dev.peers), fx->p_on_c);
-	chipvpn_list_insert(chipvpn_list_end(&fx->s_dev.peers), fx->p_on_s);
+	TEST_ASSERT(chipvpn_device_index_peer(&fx->c_dev, fx->p_on_c));
+	TEST_ASSERT(chipvpn_device_index_peer(&fx->s_dev, fx->p_on_s));
 
 	TEST_ASSERT(chipvpn_address_set_ip(&fx->c_addr, "198.51.100.2"));
 	fx->c_addr.port = 41234;
@@ -92,8 +93,14 @@ static void fixture_init(handshake_fixture_t *fx) {
 }
 
 static void fixture_cleanup(handshake_fixture_t *fx) {
-	chipvpn_peer_free(fx->p_on_c);
-	chipvpn_peer_free(fx->p_on_s);
+	if(fx->p_on_c) {
+		chipvpn_device_remove_peer(&fx->c_dev, fx->p_on_c);
+	}
+
+	if(fx->p_on_s) {
+		chipvpn_device_remove_peer(&fx->s_dev, fx->p_on_s);
+	}
+
 	chipvpn_ratelimit_cleanup(&fx->c_dev.ratelimit);
 	chipvpn_ratelimit_cleanup(&fx->s_dev.ratelimit);
 }
@@ -151,7 +158,9 @@ static void test_unknown_peer_lookup_outputs_pubkey(void) {
 	handshake_fixture_t fx;
 	fixture_init(&fx);
 
-	chipvpn_list_remove(&fx.p_on_s->node);
+	/* the server no longer knows the client */
+	chipvpn_device_remove_peer(&fx.s_dev, fx.p_on_s);
+	fx.p_on_s = NULL;
 
 	chipvpn_packet_auth_t auth;
 	uint8_t extracted_pub[CURVE25519_KEY_SIZE] = {0};
@@ -391,6 +400,9 @@ static void test_session_rotation_prev_current_next(void) {
 	fx.p_on_s->keyring.next.last_created = mock_tick;
 	fx.p_on_s->keyring.next.inbound.id   = 202U;
 
+	/* indices set by hand must be filed, as chipvpn_noise_produce_connect/reply() do for new ones */
+	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s));
+
 	/* all three slots lookup properly before & after promotion */
 	chipvpn_noise_session_t *found = NULL;
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 101U) == fx.p_on_s && found == &fx.p_on_s->keyring.curr);
@@ -438,6 +450,7 @@ static void test_device_index_generation_and_lookups(void) {
 	fixture_init(&fx);
 
 	TEST_ASSERT(chipvpn_peer_add_allowip(fx.p_on_s, "10.99.0.2", 32));
+	TEST_ASSERT(chipvpn_device_index_peer(&fx.s_dev, fx.p_on_s));
 
 	for(int i = 0; i < 32; i++) {
 		uint32_t idx = chipvpn_device_generate_index(&fx.s_dev);

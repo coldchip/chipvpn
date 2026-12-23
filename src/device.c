@@ -73,17 +73,16 @@ bool chipvpn_device_init(chipvpn_device_t *device) {
 	return true;
 }
 
+/* the new peer has no key or allowed ips yet, config.c files it with chipvpn_device_index_peer() as they are set */
 chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	chipvpn_peer_t *peer = chipvpn_peer_create();
 	if(!peer) {
-		return false;
+		return NULL;
 	}
 
 	uint64_t now = chipvpn_get_tick();
 	peer->last_ipc_tx = now;
 	peer->last_ipc_rx = now;
-
-	chipvpn_device_index_peer(device, peer);
 
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
 

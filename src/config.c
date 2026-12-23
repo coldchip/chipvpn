@@ -382,6 +382,12 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					LOG_FATAL("failed to add peer allow ip [%s]/%i", address, prefix);
 					return;
 				}
+
+				/* route the network to the peer right away */
+				if(!chipvpn_device_index_peer(&vpn->device, peer)) {
+					LOG_FATAL("failed to index peer allow ip [%s]/%i", address, prefix);
+					return;
+				}
 				continue;
 			}
 
@@ -394,6 +400,12 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 				if(!chipvpn_peer_set_public_key(peer, key_b64)) {
 					LOG_FATAL("invalid peer public key [%s]", key_b64);
+					return;
+				}
+
+				/* file the peer under its key, so handshakes, valid: and remove: find it */
+				if(!chipvpn_device_index_peer(&vpn->device, peer)) {
+					LOG_FATAL("failed to index peer public key [%s]", key_b64);
 					return;
 				}
 				continue;
@@ -478,15 +490,6 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				entry.prefix = (uint8_t)prefix;
 
 				chipvpn_trie_insert(&peer->firewall_outbound, &entry, peer, NULL);
-
-				continue;
-			}
-
-			if(strcmp(key, "commit") == 0) {
-				if(!chipvpn_device_index_peer(&vpn->device, peer)) {
-					LOG_FATAL("unable to index peer");
-					return;
-				}
 
 				continue;
 			}
