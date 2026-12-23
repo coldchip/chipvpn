@@ -334,11 +334,13 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 		}
 
 		if(section == COMMAND_PEER_SECTION) {
-			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
-			if(!peer) {
+			/* the lines of a peer section configure the last peer, chipvpn_list_back() of an empty list is its sentinel */
+			if(chipvpn_list_empty(&vpn->device.peers)) {
 				LOG_FATAL("no active peer for config key [%s]", key);
 				return;
 			}
+
+			chipvpn_peer_t *peer = (chipvpn_peer_t*)chipvpn_list_back(&vpn->device.peers);
 
 			if(strcmp(key, "ephemeral") == 0) {
 				peer->type = PEER_EPHEMERAL;

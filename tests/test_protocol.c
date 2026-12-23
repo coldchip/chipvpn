@@ -674,6 +674,13 @@ static void test_config_lines_take_effect_as_they_arrive(void) {
 	TEST_ASSERT(chipvpn_list_empty(&n.vpn.device.peers));
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &inside) == NULL);
 
+	/* peer lines that arrive once the last peer is gone have no peer to go to and change nothing */
+	static chipvpn_t before;
+	memcpy(&before, &n.vpn, sizeof(before));
+	chipvpn_config_command(&n.vpn, "keepalive:25\n");
+	chipvpn_config_command(&n.vpn, "allow:10.9.0.0/16\n");
+	TEST_ASSERT(memcmp(&before, &n.vpn, sizeof(before)) == 0);
+
 	node_cleanup(&n);
 }
 
