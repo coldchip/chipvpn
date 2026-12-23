@@ -101,12 +101,18 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
 	chipvpn_peer_free(peer);
 }
 
+/* file the peer under its key, indices and allowed ips, false when an insert runs out of memory */
 bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+	bool success = true;
+
 	uint32_t pubkey_hash = chipvpn_hashtable_hash(peer->config.static_public, sizeof(peer->config.static_public));
 	
 	if(!chipvpn_hashtable_linked(&peer->node_pubkey) || peer->node_pubkey.hash != pubkey_hash) {
 		chipvpn_hashtable_remove(&device->peers_pubkey, &peer->node_pubkey);
-		chipvpn_hashtable_insert(&device->peers_pubkey, &peer->node_pubkey, pubkey_hash, peer);
+
+		if(!chipvpn_hashtable_insert(&device->peers_pubkey, &peer->node_pubkey, pubkey_hash, peer)) {
+			success = false;
+		}
 	}
 
 	const uint32_t index[4] = {
@@ -120,17 +126,23 @@ bool chipvpn_device_index_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 		chipvpn_hashtable_remove(&device->peers_index, &peer->node_index[i]);
 
 		if(index[i] != 0U) {
-			LOG_INFO("indexing index %zu %u -> %p", i, index[i], peer);
-			chipvpn_hashtable_insert(&device->peers_index, &peer->node_index[i], index[i], peer);
+			LOG_DEBUG("indexing index %zu %u -> %p", i, index[i], peer);
+
+			if(!chipvpn_hashtable_insert(&device->peers_index, &peer->node_index[i], index[i], peer)) {
+				success = false;
+			}
 		}
 	}
 
 	for(size_t i = 0; i < peer->config.allow_size; i++) {
-		LOG_INFO("indexing allowedips %s/%u", chipvpn_address_to_char(&peer->config.allow[i]), peer->config.allow[i].prefix);
-		chipvpn_trie_insert(&device->peers_allowedips, &peer->config.allow[i], peer, &peer->node_allowedips);
+		LOG_DEBUG("indexing allowedips %s/%u", chipvpn_address_to_char(&peer->config.allow[i]), peer->config.allow[i].prefix);
+
+		if(!chipvpn_trie_insert(&device->peers_allowedips, &peer->config.allow[i], peer, &peer->node_allowedips)) {
+			success = false;
+		}
 	}
 
-	return true;
+	return success;
 }
 
 uint32_t chipvpn_device_generate_index(chipvpn_device_t *device) {
