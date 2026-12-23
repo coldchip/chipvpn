@@ -527,17 +527,17 @@ static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	TEST_ASSERT(!PEER_KEEPALIVE(perm));
 
 	/* arming PEER_ACK_OWE_RX triggers keepalive after KEEPALIVE_TIMEOUT (10s) */
-	PEER_ACK_ARM(perm, PEER_ACK_OWE_RX);
+	TEST_ASSERT(chipvpn_peer_ack_arm(perm, PEER_ACK_OWE_RX));
 	mock_tick += CHIPVPN_KEEPALIVE_TIMEOUT;
 	TEST_ASSERT(PEER_KEEPALIVE(perm));
-	PEER_ACK_CLEAR(perm, PEER_ACK_OWE_RX);
+	TEST_ASSERT(chipvpn_peer_ack_clear(perm, PEER_ACK_OWE_RX));
 	TEST_ASSERT(!PEER_KEEPALIVE(perm));
 
 	/* arming PEER_ACK_OWE_TX triggers rekey after KEEPALIVE_TIMEOUT + REKEY_TIMEOUT (15s) */
-	PEER_ACK_ARM(perm, PEER_ACK_OWE_TX);
+	TEST_ASSERT(chipvpn_peer_ack_arm(perm, PEER_ACK_OWE_TX));
 	mock_tick += CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT;
 	TEST_ASSERT(PEER_REKEY(perm));
-	PEER_ACK_CLEAR(perm, PEER_ACK_OWE_TX);
+	TEST_ASSERT(chipvpn_peer_ack_clear(perm, PEER_ACK_OWE_TX));
 	TEST_ASSERT(perm->ack_state == PEER_ACK_IDLE);
 
 	chipvpn_peer_free(perm);
