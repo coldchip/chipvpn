@@ -174,9 +174,13 @@ typedef struct chipvpn_peer {
 	uint64_t last_ack;
 	/* keepalive timeout state that dictates the next timeout action */
 	int ack_state;
+	/* when the next timer is due, and the peer's place in the device's timer heap plus one, 0 while it is in none */
+	uint64_t timer_due;
+	size_t timer_slot;
 } chipvpn_peer_t;
 
 chipvpn_peer_t         *chipvpn_peer_create();
+uint64_t                chipvpn_peer_next_timer(chipvpn_peer_t *peer);
 
 bool                    chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);
 bool                    chipvpn_peer_send_auth_reply(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);

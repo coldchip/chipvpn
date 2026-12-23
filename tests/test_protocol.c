@@ -518,6 +518,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	/* the server's session is still waiting for the client's first packet, so the peer is not confirmed yet */
 	chipvpn_peer_t *ephemeral = (chipvpn_peer_t *)chipvpn_list_front(&server.vpn.device.peers);
 	ephemeral->last_ipc_tx -= CHIPVPN_IPC_INTERVAL;
+	chipvpn_device_wake_peer(&server.vpn.device, ephemeral); /* timers set by hand */
 	server.vpn.device.last_service = 0ULL; /* run the peer service now */
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(server.vpn.ipc.tx.w == server.vpn.ipc.tx.r);
@@ -554,6 +555,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 
 	/* no confirmation for CHIPVPN_EPHEMERAL_EXPIRY removes the peer, even with an active session */
 	ephemeral->last_ipc_rx -= CHIPVPN_EPHEMERAL_EXPIRY;
+	chipvpn_device_wake_peer(&server.vpn.device, ephemeral); /* timers set by hand */
 	server.vpn.device.last_service = 0ULL;
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(chipvpn_list_empty(&server.vpn.device.peers));
@@ -586,6 +588,7 @@ static void test_ephemeral_peer_expiry(void) {
 	/* both peers were last confirmed one second short of CHIPVPN_EPHEMERAL_EXPIRY ago: nothing is removed */
 	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n.vpn.device.peers); p != chipvpn_list_end(&n.vpn.device.peers); p = chipvpn_list_next(p)) {
 		((chipvpn_peer_t *)p)->last_ipc_rx -= CHIPVPN_EPHEMERAL_EXPIRY - 1000ULL;
+		chipvpn_device_wake_peer(&n.vpn.device, (chipvpn_peer_t *)p); /* timers set by hand */
 	}
 	n.vpn.device.last_service = 0ULL; /* run the peer service now */
 	chipvpn_service(&n.vpn);
@@ -594,6 +597,7 @@ static void test_ephemeral_peer_expiry(void) {
 	/* once CHIPVPN_EPHEMERAL_EXPIRY has passed, only the ephemeral peer is removed */
 	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n.vpn.device.peers); p != chipvpn_list_end(&n.vpn.device.peers); p = chipvpn_list_next(p)) {
 		((chipvpn_peer_t *)p)->last_ipc_rx -= 1000ULL;
+		chipvpn_device_wake_peer(&n.vpn.device, (chipvpn_peer_t *)p); /* timers set by hand */
 	}
 	n.vpn.device.last_service = 0ULL;
 	chipvpn_service(&n.vpn);
@@ -664,6 +668,7 @@ static void test_peer_timers_send_more_than_the_queue_holds(void) {
 		TEST_ASSERT(chipvpn_address_set_ip(&peer->address, "127.0.0.1"));
 		peer->address.port      = 51820;
 		peer->last_transmission = chipvpn_get_tick() - 25000ULL;
+		chipvpn_device_wake_peer(&n.vpn.device, peer); /* timers set by hand */
 	}
 	TEST_ASSERT(PEERS > n.vpn.udp.tx_queue.total_size);
 

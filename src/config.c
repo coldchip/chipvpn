@@ -348,6 +348,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 			if(strcmp(key, "ephemeral") == 0) {
 				peer->type = PEER_EPHEMERAL;
+				chipvpn_device_wake_peer(&vpn->device, peer);
 				continue;
 			}
 
@@ -368,6 +369,9 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					LOG_FATAL("failed to set peer endpoint [%s]:%i", address, port);
 					return;
 				}
+
+				/* a port makes the peer an initiator, so a handshake may be due now */
+				chipvpn_device_wake_peer(&vpn->device, peer);
 				continue;
 			}
 
@@ -439,6 +443,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				}
 
 				peer->config.keepalive = (uint32_t)keepalive * 1000U;
+				chipvpn_device_wake_peer(&vpn->device, peer);
 				continue;
 			}
 

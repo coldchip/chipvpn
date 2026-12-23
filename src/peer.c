@@ -196,6 +196,54 @@ bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
 	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
 }
 
+/*
+ * the earliest tick at which one of the timers of chipvpn_peer_service() can fire, as long as nothing else happens to
+ * the peer: PEER_EXPIRE, PEER_REKEY, PEER_KEEPALIVE, PEER_CONFIRM, or a session running out
+ */
+uint64_t chipvpn_peer_next_timer(chipvpn_peer_t *peer) {
+	uint64_t now    = chipvpn_get_tick();
+	uint64_t next   = UINT64_MAX;
+	bool     active = SESSION_ACTIVE(&peer->keyring.curr);
+
+	/* a session that runs out is cleared, and the timers that need an active or fresh session see the change */
+	const chipvpn_noise_session_t *sessions[3] = { &peer->keyring.prev, &peer->keyring.curr, &peer->keyring.next };
+	for(size_t i = 0; i < 3; i++) {
+		if(sessions[i]->last_created != 0ULL) {
+			next = MIN(next, SESSION_NEXT_INACTIVE(sessions[i]));
+		}
+	}
+
+	/* PEER_REKEY, retries are paced by the last initiation */
+	if(PEER_INITIATOR(peer)) {
+		uint64_t stale = SESSION_FRESH(&peer->keyring.curr) ? SESSION_NEXT_STALE(&peer->keyring.curr) : now;
+		next = MIN(next, MAX(stale, PEER_NEXT_RETRY(peer)));
+	}
+
+	if(peer->ack_state == PEER_ACK_OWE_TX && active) {
+		next = MIN(next, MAX(PEER_NEXT_OVERDUE_TX(peer), PEER_NEXT_RETRY(peer)));
+	}
+
+	/* PEER_KEEPALIVE */
+	if(peer->config.keepalive > 0U && active) {
+		next = MIN(next, PEER_NEXT_KEEPALIVE(peer));
+	}
+
+	if(peer->ack_state == PEER_ACK_OWE_RX && active) {
+		next = MIN(next, PEER_NEXT_OVERDUE_RX(peer));
+	}
+
+	/* PEER_CONFIRM and PEER_EXPIRE */
+	if(peer->type == PEER_EPHEMERAL) {
+		next = MIN(next, PEER_NEXT_IPC_EXPIRY(peer));
+
+		if(active) {
+			next = MIN(next, PEER_NEXT_IPC_CONFIRM(peer));
+		}
+	}
+
+	return next;
+}
+
 void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
 	/* peer lifecycle service */
 	chipvpn_noise_expire_session(&peer->keyring);

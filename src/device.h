@@ -73,8 +73,12 @@ typedef struct chipvpn_device {
 	chipvpn_ratelimit_t ratelimit;
 
 	uint64_t last_service;
-	/* the peer the current pass of the peer timers continues from, NULL between passes, see chipvpn_device_service() */
-	chipvpn_list_node_t *service_next;
+	/* peers ordered by when their next timer is due, a binary min-heap, see chipvpn_device_service() */
+	chipvpn_peer_t **timers;
+	size_t timers_size;
+	size_t timers_capacity;
+	/* since when the peer due first has waited for room in the udp tx queue or the ipc buffer, 0 while it doesn't */
+	uint64_t service_waiting;
 
 	char *postup;
 	char *postdown;
@@ -85,6 +89,7 @@ bool                    chipvpn_device_init(chipvpn_device_t *device);
 chipvpn_peer_t         *chipvpn_device_add_peer(chipvpn_device_t *device);
 void                    chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
 bool                    chipvpn_device_sync_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
+void                    chipvpn_device_wake_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
 
 uint32_t                chipvpn_device_generate_index(chipvpn_device_t *device);
 

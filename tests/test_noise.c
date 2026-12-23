@@ -543,6 +543,76 @@ static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	chipvpn_peer_free(perm);
 }
 
+/* random peer states for test_peer_next_timer_is_never_late() */
+static uint64_t timer_rng = 0x243F6A8885A308D3ULL;
+
+static uint64_t timer_rnd(void) {
+	timer_rng ^= timer_rng << 13;
+	timer_rng ^= timer_rng >> 7;
+	timer_rng ^= timer_rng << 17;
+	return timer_rng;
+}
+
+/* a tick up to 400 s before now, or 0 for never */
+static uint64_t timer_past(uint64_t now) {
+	return timer_rnd() % 5 == 0 ? 0ULL : now - timer_rnd() % 400000ULL;
+}
+
+/* whether chipvpn_peer_service() has something to do now, or a session runs out */
+static bool timer_fires(chipvpn_peer_t *peer) {
+	const chipvpn_noise_session_t *sessions[3] = { &peer->keyring.prev, &peer->keyring.curr, &peer->keyring.next };
+	for(int i = 0; i < 3; i++) {
+		if(sessions[i]->last_created != 0ULL && !SESSION_ACTIVE(sessions[i])) {
+			return true;
+		}
+	}
+
+	return PEER_EXPIRE(peer) || PEER_REKEY(peer) || PEER_KEEPALIVE(peer) || PEER_CONFIRM(peer);
+}
+
+static void test_peer_next_timer_is_never_late(void) {
+	uint64_t saved = mock_tick;
+	chipvpn_peer_t *peer = chipvpn_peer_create();
+	TEST_ASSERT(peer);
+
+	/* the device only services a peer at the tick chipvpn_peer_next_timer() returns, early only wakes it for nothing */
+	for(int round = 0; round < 200000; round++) {
+		uint64_t now = 1000000000ULL + timer_rnd() % 1000000000ULL;
+		mock_tick = now;
+
+		peer->type                      = timer_rnd() % 2 ? PEER_EPHEMERAL : PEER_PERMANENT;
+		peer->config.endpoint.port      = timer_rnd() % 2 ? 51820 : 0;
+		peer->config.keepalive          = timer_rnd() % 2 ? (uint32_t)(1 + timer_rnd() % 60) * 1000U : 0U;
+		peer->ack_state                 = (int)(timer_rnd() % 3);
+		peer->last_ack                  = peer->ack_state == PEER_ACK_IDLE ? 0ULL : now - timer_rnd() % 30000ULL;
+		peer->last_initiation           = timer_past(now);
+		peer->last_transmission         = timer_past(now);
+		peer->last_ipc_tx               = timer_past(now);
+		peer->last_ipc_rx               = timer_past(now);
+		peer->keyring.prev.last_created = timer_past(now);
+		peer->keyring.curr.last_created = timer_past(now);
+		peer->keyring.next.last_created = timer_past(now);
+
+		uint64_t due = chipvpn_peer_next_timer(peer);
+
+		/* something to do now must be due now */
+		if(timer_fires(peer)) {
+			TEST_ASSERT(due <= now);
+			continue;
+		}
+
+		/* and nothing may come due before the tick it returns */
+		for(int k = 0; k < 4 && due > now; k++) {
+			uint64_t span = due - now;
+			mock_tick = k == 0 ? due - 1 : now + timer_rnd() % (span < 1000000ULL ? span : 1000000ULL);
+			TEST_ASSERT(!timer_fires(peer));
+		}
+	}
+
+	mock_tick = saved;
+	chipvpn_peer_free(peer);
+}
+
 int main(void) {
 	TEST_RUN(test_normal_handshake_and_psk);
 	TEST_RUN(test_unknown_peer_lookup_outputs_pubkey);
@@ -556,6 +626,7 @@ int main(void) {
 	TEST_RUN(test_device_index_generation_and_lookups);
 	TEST_RUN(test_device_index_not_reused_while_filed);
 	TEST_RUN(test_peer_ack_keepalive_rekey_and_ephemeral_expiry);
+	TEST_RUN(test_peer_next_timer_is_never_late);
 	TEST_SUMMARY("test_noise");
 	return 0;
 }
