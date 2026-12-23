@@ -45,10 +45,10 @@ bool chipvpn_device_init(chipvpn_device_t *device) {
 		return false;
 	}
 
-	device->fd           = fd;
-	device->last_service = 0ULL;
-	device->postup       = NULL;
-	device->postdown     = NULL;
+	device->fd             = fd;
+	device->last_dashboard = 0ULL;
+	device->postup         = NULL;
+	device->postdown       = NULL;
 	chipvpn_list_clear(&device->peers);
 
 	if(!chipvpn_queue_init(&device->tx_queue, 4)) {
@@ -84,6 +84,12 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	peer->last_ipc_tx = now;
 	peer->last_ipc_rx = now;
 
+	/* nothing is armed yet, the config lines and packets that arm a timer wake the peer */
+	if(!chipvpn_timer_insert(&device->peers_timer, &peer->node_timer, PEER_NEXT_EVENT(peer), peer)) {
+		chipvpn_peer_free(peer);
+		return NULL;
+	}
+
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
 
 	return peer;
@@ -91,6 +97,7 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	chipvpn_list_remove(&peer->node);
+	chipvpn_timer_remove(&device->peers_timer, &peer->node_timer);
 	chipvpn_trie_remove(&device->peers_allow, &peer->node_allow);
 	chipvpn_hashtable_remove(&device->peers_pubkey, &peer->node_pubkey);
 
@@ -99,6 +106,18 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
 	}
 
 	chipvpn_peer_free(peer);
+}
+
+/*
+ * call it after something that can bring one of the peer's events forward: a new session, an armed ack or a config
+ * line. an event that moved later is left alone, the peer then wakes early once and finds nothing due.
+ */
+void chipvpn_device_wake_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+	uint64_t next = PEER_NEXT_EVENT(peer);
+
+	if(LT(next, peer->node_timer.at)) {
+		chipvpn_timer_update(&device->peers_timer, &peer->node_timer, next);
+	}
 }
 
 /* file the peer under its key, indices and allowed ips, false when an insert runs out of memory */
@@ -340,26 +359,26 @@ static void chipvpn_device_dashboard_render(chipvpn_device_t *device) {
 void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
 	uint64_t now = chipvpn_get_tick();
 
-	if(!GTEQ(now, device->last_service + 500ULL)) {
-		return;
-	}
-
-	device->last_service = now;
-
-	chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers);
-	while(p != chipvpn_list_end(&device->peers)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t *)p;
-		p = chipvpn_list_next(p);
-
+	/*
+	 * the peers whose next event is due, earliest first. the loop stops while the udp tx queue is full, the peers
+	 * left are still due and go first on the next call, after the main loop has sent what is queued. the ipc buffer
+	 * isn't waited for like that, an ipc server that stops reading would hold up every peer's timers.
+	 */
+	chipvpn_peer_t *peer;
+	while(chipvpn_queue_push_acquire(&udp->tx_queue) && (peer = chipvpn_timer_due(&device->peers_timer, now))) {
 		if(PEER_EXPIRE(peer)) {
 			chipvpn_device_remove_peer(device, peer);
 			continue;
 		}
 
-		chipvpn_peer_service(peer, device, udp, ipc);
+		uint64_t next = chipvpn_peer_service(peer, device, udp, ipc);
+
+		/* still due means a send failed, the peer is tried again later rather than right away */
+		chipvpn_timer_update(&device->peers_timer, &peer->node_timer, GT(next, now) ? next : now + CHIPVPN_SERVICE_RETRY);
 	}
 
-	if(chipvpn_log_status_enabled()) {
+	if(chipvpn_log_status_enabled() && GTEQ(now, device->last_dashboard + 500ULL)) {
+		device->last_dashboard = now;
 		chipvpn_device_dashboard_render(device);
 	}
 }

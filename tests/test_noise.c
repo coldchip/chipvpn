@@ -543,6 +543,131 @@ static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	chipvpn_peer_free(perm);
 }
 
+/* a device without a tun, a udp tx queue the main loop would send from, and an ipc that isn't connected */
+typedef struct {
+	chipvpn_device_t device;
+	chipvpn_udp_t    udp;
+	chipvpn_ipc_t    ipc;
+} timers_fixture_t;
+
+static void timers_init(timers_fixture_t *fx) {
+	memset(fx, 0, sizeof(*fx));
+	chipvpn_list_clear(&fx->device.peers);
+	TEST_ASSERT(chipvpn_queue_init(&fx->udp.tx_queue, 32));
+}
+
+static void timers_cleanup(timers_fixture_t *fx) {
+	while(!chipvpn_list_empty(&fx->device.peers)) {
+		chipvpn_device_remove_peer(&fx->device, (chipvpn_peer_t *)chipvpn_list_begin(&fx->device.peers));
+	}
+	TEST_ASSERT(fx->device.peers_timer.nodes == NULL);
+	chipvpn_queue_cleanup(&fx->udp.tx_queue);
+}
+
+/* a peer with keepalive:25 and a current session, as a completed handshake leaves it */
+static chipvpn_peer_t *timers_add_peer(timers_fixture_t *fx, uint64_t last_transmission) {
+	chipvpn_peer_t *peer = chipvpn_device_add_peer(&fx->device);
+	TEST_ASSERT(peer != NULL);
+
+	peer->config.keepalive          = 25000U;
+	peer->keyring.curr.last_created = mock_tick;
+	peer->last_transmission         = last_transmission;
+
+	/* set by hand, so the peer is woken as a packet handler would */
+	chipvpn_device_wake_peer(&fx->device, peer);
+	return peer;
+}
+
+/* what the main loop does between calls: send the queued packets */
+static size_t timers_send(timers_fixture_t *fx) {
+	size_t sent = 0;
+	while(chipvpn_queue_pop_acquire(&fx->udp.tx_queue)) {
+		chipvpn_queue_pop_commit(&fx->udp.tx_queue);
+		sent++;
+	}
+	return sent;
+}
+
+static void test_peer_timers_fire_at_their_tick(void) {
+	timers_fixture_t fx;
+	timers_init(&fx);
+
+	/* a peer with nothing armed waits for nothing */
+	chipvpn_peer_t *idle = chipvpn_device_add_peer(&fx.device);
+	TEST_ASSERT(idle->node_timer.at == TIMER_NEVER);
+
+	/* the keepalive is due 25 s after the last packet, not a tick sooner */
+	chipvpn_peer_t *peer = timers_add_peer(&fx, mock_tick);
+	TEST_ASSERT(peer->node_timer.at == mock_tick + 25000ULL);
+
+	mock_tick += 24999ULL;
+	chipvpn_device_service(&fx.device, &fx.udp, &fx.ipc);
+	TEST_ASSERT(timers_send(&fx) == 0);
+
+	/* on its tick it is sent, and the peer waits for the next one */
+	mock_tick += 1ULL;
+	chipvpn_device_service(&fx.device, &fx.udp, &fx.ipc);
+	TEST_ASSERT(timers_send(&fx) == 1);
+	TEST_ASSERT(peer->node_timer.at == mock_tick + 25000ULL);
+
+	/* an ephemeral peer is removed on the tick it expires */
+	idle->type = PEER_EPHEMERAL;
+	chipvpn_device_wake_peer(&fx.device, idle);
+	TEST_ASSERT(idle->node_timer.at == idle->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY);
+
+	uint64_t expiry = idle->node_timer.at;
+	mock_tick = expiry - 1ULL;
+	chipvpn_device_service(&fx.device, &fx.udp, &fx.ipc);
+	TEST_ASSERT(chipvpn_list_size(&fx.device.peers) == 2);
+
+	mock_tick = expiry;
+	chipvpn_device_service(&fx.device, &fx.udp, &fx.ipc);
+	TEST_ASSERT(chipvpn_list_size(&fx.device.peers) == 1);
+	TEST_ASSERT(fx.device.peers_timer.size == 1);
+
+	timers_cleanup(&fx);
+}
+
+static void test_peer_timers_send_more_than_the_queue_holds(void) {
+	timers_fixture_t fx;
+	timers_init(&fx);
+
+	/* 100 keepalives due on the same tick, the udp tx queue holds 32 */
+	for(int i = 0; i < 100; i++) {
+		timers_add_peer(&fx, mock_tick - 25000ULL);
+	}
+
+	/* a call stops when the queue is full, the next one carries on once the main loop has sent it */
+	size_t sent = 0;
+	for(int round = 0; round < 10; round++) {
+		chipvpn_device_service(&fx.device, &fx.udp, &fx.ipc);
+		sent += timers_send(&fx);
+	}
+	TEST_ASSERT(sent == 100);
+
+	timers_cleanup(&fx);
+}
+
+static void test_peer_timers_retry_a_failed_send_later(void) {
+	timers_fixture_t fx;
+	timers_init(&fx);
+
+	/* an ephemeral peer in use is due for an ipc confirmation, but the ipc isn't connected */
+	chipvpn_peer_t *peer = chipvpn_device_add_peer(&fx.device);
+	peer->type                      = PEER_EPHEMERAL;
+	peer->keyring.curr.last_created = mock_tick;
+	peer->last_ipc_tx               = mock_tick - CHIPVPN_IPC_INTERVAL;
+	chipvpn_device_wake_peer(&fx.device, peer);
+	TEST_ASSERT(PEER_CONFIRM(peer));
+
+	/* it is still due after the call, so it is tried again later rather than in the same call over and over */
+	chipvpn_device_service(&fx.device, &fx.udp, &fx.ipc);
+	TEST_ASSERT(PEER_CONFIRM(peer));
+	TEST_ASSERT(peer->node_timer.at == mock_tick + CHIPVPN_SERVICE_RETRY);
+
+	timers_cleanup(&fx);
+}
+
 int main(void) {
 	TEST_RUN(test_normal_handshake_and_psk);
 	TEST_RUN(test_unknown_peer_lookup_outputs_pubkey);
@@ -556,6 +681,9 @@ int main(void) {
 	TEST_RUN(test_device_index_generation_and_lookups);
 	TEST_RUN(test_device_index_not_reused_while_filed);
 	TEST_RUN(test_peer_ack_keepalive_rekey_and_ephemeral_expiry);
+	TEST_RUN(test_peer_timers_fire_at_their_tick);
+	TEST_RUN(test_peer_timers_send_more_than_the_queue_holds);
+	TEST_RUN(test_peer_timers_retry_a_failed_send_later);
 	TEST_SUMMARY("test_noise");
 	return 0;
 }

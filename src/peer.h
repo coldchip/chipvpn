@@ -14,6 +14,7 @@ extern "C"
 #include "bitmap.h"
 #include "trie.h"
 #include "hashtable.h"
+#include "timer.h"
 #include "list.h"
 #include "device.h"
 #include "packet.h"
@@ -171,6 +172,7 @@ typedef struct chipvpn_peer {
 	chipvpn_trie_node_t     *node_allow;
 	chipvpn_hashtable_node_t node_pubkey;
 	chipvpn_hashtable_node_t node_index[4];
+	chipvpn_timer_node_t     node_timer;
 
 	/* handshake and ephemerals */
 	chipvpn_noise_handshake_t handshake;

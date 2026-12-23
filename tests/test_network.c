@@ -10,6 +10,7 @@
 #include "address.h"
 #include "hashtable.h"
 #include "trie.h"
+#include "timer.h"
 #include "queue.h"
 #include "peer.h"
 #include "list.h"
@@ -157,6 +158,91 @@ static void test_hashtable_growth_and_order(void) {
 		chipvpn_hashtable_remove(&table, &items[i].node);
 	}
 	TEST_ASSERT(table.count == 0 && table.buckets == NULL);
+}
+
+typedef struct {
+	chipvpn_timer_node_t node;
+	bool in;
+} timer_item_t;
+
+/* every node is due no later than its children, and knows its slot */
+static void timer_check(chipvpn_timer_t *timer) {
+	for(size_t i = 0; i < timer->size; i++) {
+		TEST_ASSERT(timer->nodes[i]->slot == i + 1);
+		TEST_ASSERT(i == 0 || timer->nodes[(i - 1) / 2]->at <= timer->nodes[i]->at);
+	}
+}
+
+static void test_timer_heap_against_a_list(void) {
+	static timer_item_t items[300];
+	chipvpn_timer_t timer = {0};
+	uint64_t        rng   = 0x2545F4914F6CDD1DULL;
+
+	/* random inserts, moves and removes, few distinct ticks so many are equal */
+	for(int step = 0; step < 100000; step++) {
+		rng ^= rng << 13;
+		rng ^= rng >> 7;
+		rng ^= rng << 17;
+
+		timer_item_t *item = &items[rng % 300];
+		uint64_t      at   = (rng >> 20) % 1000;
+
+		switch((rng >> 40) % 3) {
+			case 0: {
+				if(!item->in) {
+					TEST_ASSERT(chipvpn_timer_insert(&timer, &item->node, at, item));
+					item->in = true;
+				}
+			}
+			break;
+			case 1: {
+				if(item->in) {
+					chipvpn_timer_update(&timer, &item->node, at);
+				}
+			}
+			break;
+			default: {
+				/* also for a node that is in no heap, which does nothing */
+				chipvpn_timer_remove(&timer, &item->node);
+				item->in = false;
+			}
+			break;
+		}
+
+		timer_check(&timer);
+
+		/* the earliest timer is due from its tick on, and nothing is due before it */
+		size_t   in       = 0;
+		uint64_t earliest = UINT64_MAX;
+		for(int i = 0; i < 300; i++) {
+			if(items[i].in) {
+				in++;
+				earliest = MIN(earliest, items[i].node.at);
+			}
+		}
+
+		TEST_ASSERT(timer.size == in);
+		TEST_ASSERT(chipvpn_timer_next(&timer) == earliest);
+		if(in > 0) {
+			timer_item_t *first = chipvpn_timer_due(&timer, earliest);
+			TEST_ASSERT(first && first->in && first->node.at == earliest);
+			TEST_ASSERT(earliest == 0 || chipvpn_timer_due(&timer, earliest - 1) == NULL);
+		} else {
+			TEST_ASSERT(chipvpn_timer_due(&timer, UINT64_MAX) == NULL);
+		}
+	}
+
+	/* taking the first one until none is left gives the timers in order, and frees the array */
+	uint64_t      last = 0;
+	timer_item_t *item;
+	while((item = chipvpn_timer_due(&timer, UINT64_MAX))) {
+		TEST_ASSERT(item->node.at >= last);
+		last = item->node.at;
+		chipvpn_timer_remove(&timer, &item->node);
+		item->in = false;
+		timer_check(&timer);
+	}
+	TEST_ASSERT(timer.size == 0 && timer.nodes == NULL && timer.capacity == 0);
 }
 
 static chipvpn_address_t net(const char *ip, uint8_t prefix) {
@@ -353,6 +439,7 @@ int main(void) {
 	TEST_RUN(test_packet_edge_cases);
 	TEST_RUN(test_hashtable_growth_and_order);
 	TEST_RUN(test_trie_longest_prefix_match);
+	TEST_RUN(test_timer_heap_against_a_list);
 	TEST_RUN(test_address_endpoint_and_formatting);
 	TEST_RUN(test_queue_ring_and_scatter_gather);
 	TEST_RUN(test_list_and_util_helpers);
