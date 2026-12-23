@@ -41,54 +41,104 @@ extern "C"
 /* base state predicates */
 #define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
 
-/* sub-trigger predicates */
-#define PEER_OVERDUE_TX(peer) ( \
+/* event times: the tick something happens at, TIMER_NOW when it is due already, TIMER_NEVER when it isn't armed */
+#define TIMER_NEVER UINT64_MAX
+#define TIMER_NOW   0ULL
+
+/* functions, so each argument is evaluated once however deep they nest */
+static inline uint64_t chipvpn_timer_or(uint64_t a, uint64_t b) {
+	return a < b ? a : b;
+}
+
+static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) {
+	return a > b ? a : b;
+}
+
+/* at, while cond holds */
+#define TIMER_WHEN(cond, at) ((cond) ? (at) : TIMER_NEVER)
+/* the earlier event, TIMER_NEVER is the latest tick so an event that isn't armed never wins */
+#define TIMER_OR(a, b)       chipvpn_timer_or((a), (b))
+/* the later event, both have to come, so an event that isn't armed keeps it at TIMER_NEVER */
+#define TIMER_AND(a, b)      chipvpn_timer_and((a), (b))
+/* whether the event's tick has come */
+#define TIMER_DUE(at)        GTEQ(chipvpn_get_tick(), (at))
+
+/* sub-trigger event times */
+#define PEER_OVERDUE_TX_AT(peer) TIMER_WHEN( \
 	(peer)->ack_state == PEER_ACK_OWE_TX && \
-	SESSION_ACTIVE(&(peer)->keyring.curr) && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_OVERDUE_TX(peer)) \
+	SESSION_ACTIVE(&(peer)->keyring.curr), \
+	PEER_NEXT_OVERDUE_TX(peer) \
 )
 
-#define PEER_OVERDUE_RX(peer) ( \
+#define PEER_OVERDUE_RX_AT(peer) TIMER_WHEN( \
 	(peer)->ack_state == PEER_ACK_OWE_RX && \
-	SESSION_ACTIVE(&(peer)->keyring.curr) && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_OVERDUE_RX(peer)) \
+	SESSION_ACTIVE(&(peer)->keyring.curr), \
+	PEER_NEXT_OVERDUE_RX(peer) \
 )
 
-#define PEER_PERIODIC_REKEY(peer) ( \
-	PEER_INITIATOR(peer) && \
-	!SESSION_FRESH(&(peer)->keyring.curr) \
+#define PEER_PERIODIC_REKEY_AT(peer) TIMER_WHEN( \
+	PEER_INITIATOR(peer), \
+	SESSION_FRESH(&(peer)->keyring.curr) ? SESSION_NEXT_STALE(&(peer)->keyring.curr) : TIMER_NOW \
 )
 
-#define PEER_PERIODIC_KEEPALIVE(peer) ( \
+#define PEER_PERIODIC_KEEPALIVE_AT(peer) TIMER_WHEN( \
 	(peer)->config.keepalive > 0U && \
-	SESSION_ACTIVE(&(peer)->keyring.curr) && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_KEEPALIVE(peer)) \
+	SESSION_ACTIVE(&(peer)->keyring.curr), \
+	PEER_NEXT_KEEPALIVE(peer) \
 )
 
-/* top-level predicates */
-#define PEER_REKEY(peer) ( \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_RETRY(peer)) && \
-	( \
-		PEER_PERIODIC_REKEY(peer) || \
-		PEER_OVERDUE_TX(peer) \
+#define SESSION_EXPIRE_AT(s) TIMER_WHEN( \
+	(s)->last_created != 0ULL, \
+	SESSION_ACTIVE(s) ? SESSION_NEXT_INACTIVE(s) : TIMER_NOW \
+)
+
+/* top-level event times */
+#define PEER_REKEY_AT(peer) TIMER_AND( \
+	PEER_NEXT_RETRY(peer), \
+	TIMER_OR(PEER_PERIODIC_REKEY_AT(peer), PEER_OVERDUE_TX_AT(peer)) \
+)
+
+#define PEER_KEEPALIVE_AT(peer) TIMER_OR( \
+	PEER_PERIODIC_KEEPALIVE_AT(peer), \
+	PEER_OVERDUE_RX_AT(peer) \
+)
+
+#define PEER_CONFIRM_AT(peer) TIMER_WHEN( \
+	(peer)->type == PEER_EPHEMERAL && \
+	SESSION_ACTIVE(&(peer)->keyring.curr), \
+	PEER_NEXT_IPC_CONFIRM(peer) \
+)
+
+#define PEER_EXPIRE_AT(peer) TIMER_WHEN( \
+	(peer)->type == PEER_EPHEMERAL, \
+	PEER_NEXT_IPC_EXPIRY(peer) \
+)
+
+#define PEER_SESSION_EXPIRE_AT(peer) TIMER_OR( \
+	SESSION_EXPIRE_AT(&(peer)->keyring.prev), \
+	TIMER_OR( \
+		SESSION_EXPIRE_AT(&(peer)->keyring.curr), \
+		SESSION_EXPIRE_AT(&(peer)->keyring.next) \
 	) \
 )
 
-#define PEER_KEEPALIVE(peer) ( \
-	PEER_PERIODIC_KEEPALIVE(peer) || \
-	PEER_OVERDUE_RX(peer) \
+/* earliest event across the entire peer (or TIMER_NEVER when idle) */
+#define PEER_NEXT_EVENT(peer) TIMER_OR( \
+	PEER_EXPIRE_AT(peer), \
+	TIMER_OR( \
+		PEER_SESSION_EXPIRE_AT(peer), \
+		TIMER_OR( \
+			PEER_REKEY_AT(peer), \
+			TIMER_OR(PEER_KEEPALIVE_AT(peer), PEER_CONFIRM_AT(peer)) \
+		) \
+	) \
 )
 
-#define PEER_CONFIRM(peer) ( \
-	(peer)->type == PEER_EPHEMERAL && \
-	SESSION_ACTIVE(&(peer)->keyring.curr) && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_IPC_CONFIRM(peer)) \
-)
-
-#define PEER_EXPIRE(peer) ( \
-	(peer)->type == PEER_EPHEMERAL && \
-	GTEQ(chipvpn_get_tick(), PEER_NEXT_IPC_EXPIRY(peer)) \
-)
+/* top-level predicates, true once the event's tick has come */
+#define PEER_REKEY(peer)     TIMER_DUE(PEER_REKEY_AT(peer))
+#define PEER_KEEPALIVE(peer) TIMER_DUE(PEER_KEEPALIVE_AT(peer))
+#define PEER_CONFIRM(peer)   TIMER_DUE(PEER_CONFIRM_AT(peer))
+#define PEER_EXPIRE(peer)    TIMER_DUE(PEER_EXPIRE_AT(peer))
 
 /* ack state transitions */
 #define PEER_ACK_CLEAR(peer, state) do { \
@@ -120,7 +170,7 @@ enum {
 
 typedef struct chipvpn_peer {
 	chipvpn_list_node_t      node;
-	chipvpn_trie_node_t     *node_allowedips;
+	chipvpn_trie_node_t     *node_allow;
 	chipvpn_hashtable_node_t node_pubkey;
 	chipvpn_hashtable_node_t node_index[4];
 

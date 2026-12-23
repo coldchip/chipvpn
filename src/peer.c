@@ -219,6 +219,8 @@ void chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvp
 	if(PEER_CONFIRM(peer)) {
 		chipvpn_peer_send_ipc(peer, ipc);
 	}
+
+	LOG_INFO("next event: %llu", PEER_NEXT_EVENT(peer) - chipvpn_get_tick());
 }
 
 void chipvpn_peer_free(chipvpn_peer_t *peer) {

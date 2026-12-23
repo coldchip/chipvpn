@@ -91,7 +91,7 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	chipvpn_list_remove(&peer->node);
-	chipvpn_trie_remove(&device->peers_allowedips, &peer->node_allowedips);
+	chipvpn_trie_remove(&device->peers_allow, &peer->node_allow);
 	chipvpn_hashtable_remove(&device->peers_pubkey, &peer->node_pubkey);
 
 	for(size_t i = 0; i < 4; i++) {
@@ -130,7 +130,7 @@ bool chipvpn_device_sync_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 		}
 
 		chipvpn_hashtable_remove(&device->peers_index, &peer->node_index[i]);
-		
+
 		/* an empty slot isn't filed */
 		if(index[i] != 0U && !chipvpn_hashtable_insert(&device->peers_index, &peer->node_index[i], index[i], peer)) {
 			success = false;
@@ -138,7 +138,7 @@ bool chipvpn_device_sync_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	}
 
 	for(size_t i = 0; i < peer->config.allow_size; i++) {
-		if(!chipvpn_trie_insert(&device->peers_allowedips, &peer->config.allow[i], peer, &peer->node_allowedips)) {
+		if(!chipvpn_trie_insert(&device->peers_allow, &peer->config.allow[i], peer, &peer->node_allow)) {
 			success = false;
 		}
 	}
@@ -181,7 +181,7 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_pubkey(chipvpn_device_t *device, c
 }
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_address(chipvpn_device_t *device, chipvpn_address_t *address) {
-	return chipvpn_trie_lookup(&device->peers_allowedips, address);
+	return chipvpn_trie_lookup(&device->peers_allow, address);
 }
 
 chipvpn_peer_t *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device, uint32_t session_id) {
@@ -650,7 +650,7 @@ void chipvpn_device_cleanup(chipvpn_device_t *device) {
 		chipvpn_peer_t *peer = (chipvpn_peer_t *)chipvpn_list_begin(&device->peers);
 		chipvpn_device_remove_peer(device, peer);
 	}
-	chipvpn_trie_cleanup(&device->peers_allowedips);
+	chipvpn_trie_cleanup(&device->peers_allow);
 
 	chipvpn_device_set_disabled(device);
 

@@ -55,9 +55,9 @@ typedef struct chipvpn_device {
 	char dev[IF_NAMESIZE];
 	int mtu;
 	
-	/* master copy of peers */
+	/* master copy, trie and hash lookup of peers */
 	chipvpn_list_t      peers;
-	chipvpn_trie_t      peers_allowedips;
+	chipvpn_trie_t      peers_allow;
 	chipvpn_hashtable_t peers_pubkey;
 	chipvpn_hashtable_t peers_index;
 
