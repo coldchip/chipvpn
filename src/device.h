@@ -24,6 +24,7 @@ extern "C"
 #include "cookie.h"
 #include "trie.h"
 #include "hashtable.h"
+#include "timer.h"
 
 #ifdef __linux__
 #define IFF_TUN 0x0001
@@ -31,6 +32,9 @@ extern "C"
 #define TUNSETIFF _IOW('T', 202, int)
 #define TUNSETPERSIST _IOW('T', 203, int)
 #endif
+
+/* a peer that is still due after it was serviced couldn't send, it is serviced again this much later */
+#define CHIPVPN_SERVICE_RETRY 500ULL
 
 #define CHIPVPN_DASHBOARD_TOP_PEERS 5
 #define CHIPVPN_DASHBOARD_SIZE      2048
@@ -60,6 +64,8 @@ typedef struct chipvpn_device {
 	chipvpn_trie_t      peers_allow;
 	chipvpn_hashtable_t peers_pubkey;
 	chipvpn_hashtable_t peers_index;
+	/* peers by the tick of their next event, see PEER_NEXT_EVENT() */
+	chipvpn_timer_t     peers_timer;
 
 	uint8_t static_public[CURVE25519_KEY_SIZE];
 	uint8_t static_private[CURVE25519_KEY_SIZE];
@@ -72,7 +78,7 @@ typedef struct chipvpn_device {
 
 	chipvpn_ratelimit_t ratelimit;
 
-	uint64_t last_service;
+	uint64_t last_dashboard;
 
 	char *postup;
 	char *postdown;
@@ -83,6 +89,7 @@ bool                    chipvpn_device_init(chipvpn_device_t *device);
 chipvpn_peer_t         *chipvpn_device_add_peer(chipvpn_device_t *device);
 void                    chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
 bool                    chipvpn_device_sync_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
+void                    chipvpn_device_wake_peer(chipvpn_device_t *device, chipvpn_peer_t *peer);
 
 uint32_t                chipvpn_device_generate_index(chipvpn_device_t *device);
 

@@ -108,6 +108,14 @@ static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, 
 	return moved;
 }
 
+/* config lines and packet handlers wake a peer whenever one of its events comes forward, so no timer is late */
+static void assert_timers_on_time(userspace_node_t *n) {
+	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n->vpn.device.peers); p != chipvpn_list_end(&n->vpn.device.peers); p = chipvpn_list_next(p)) {
+		chipvpn_peer_t *peer = (chipvpn_peer_t *)p;
+		TEST_ASSERT(LTEQ(peer->node_timer.at, PEER_NEXT_EVENT(peer)));
+	}
+}
+
 static size_t build_ipv4_pkt(uint8_t *buf, const char *src_ip, const char *dst_ip, const char *payload) {
 	size_t plen  = strlen(payload);
 	size_t total = sizeof(ipv4_hdr_t) + plen;
@@ -231,6 +239,8 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 		s_priv_b64, c_pub_b64
 	);
 	chipvpn_config_command(&server.vpn, cfg);
+	assert_timers_on_time(&client);
+	assert_timers_on_time(&server);
 
 	chipvpn_address_t c_addr = {0}, s_addr = {0};
 	chipvpn_address_set_ip(&c_addr, "127.0.0.1"); c_addr.port = 40001;
@@ -254,6 +264,8 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 	TEST_ASSERT(SESSION_ACTIVE(&p_on_s->keyring.curr));
 	TEST_ASSERT(!p_on_c->cookie.has_mac1);
 	TEST_ASSERT(p_on_s->cookie.has_mac1);
+	assert_timers_on_time(&client);
+	assert_timers_on_time(&server);
 
 	/* 2. Tunnel IPv4 packet client -> server */
 	uint8_t ip_in[128], ip_out[128];
@@ -267,6 +279,8 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 	TEST_ASSERT(got == v4_len);
 	TEST_ASSERT(memcmp(ip_in, ip_out, v4_len) == 0);
 	TEST_ASSERT(p_on_c->tx == v4_len && p_on_s->rx == v4_len);
+	assert_timers_on_time(&client);
+	assert_timers_on_time(&server);
 
 	/* 3. Tunnel IPv6 packet server -> client */
 	size_t v6_len = build_ipv6_pkt(ip_in, "fd00::1", "fd00::2", "hello-ipv6-return-path");
@@ -278,6 +292,81 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 	got = chipvpn_queue_pop(&client.vpn.device.tx_queue, ip_out, sizeof(ip_out), NULL);
 	TEST_ASSERT(got == v6_len);
 	TEST_ASSERT(memcmp(ip_in, ip_out, v6_len) == 0);
+	assert_timers_on_time(&client);
+	assert_timers_on_time(&server);
+
+	node_cleanup(&client);
+	node_cleanup(&server);
+}
+
+static void test_peer_timers_follow_the_packets(void) {
+	userspace_node_t client, server;
+	node_init(&client);
+	node_init(&server);
+
+	uint8_t c_priv[32], c_pub[32], s_priv[32], s_pub[32];
+	TEST_ASSERT(chipvpn_noise_generate_keypair(c_pub, c_priv));
+	TEST_ASSERT(chipvpn_noise_generate_keypair(s_pub, s_priv));
+
+	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
+	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
+	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
+	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
+	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
+	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+
+	char cfg[1024];
+	snprintf(cfg, sizeof(cfg),
+		"section:device\nprivate:%s\n"
+		"section:peer\npublic:%s\naddress:127.0.0.1:51820\nkeepalive:1\n"
+		"allow:10.8.0.1/32\ninbound:0.0.0.0/0\noutbound:0.0.0.0/0\n",
+		c_priv_b64, s_pub_b64
+	);
+	chipvpn_config_command(&client.vpn, cfg);
+
+	snprintf(cfg, sizeof(cfg),
+		"section:device\nprivate:%s\n"
+		"section:peer\npublic:%s\n"
+		"allow:10.8.0.2/32\ninbound:0.0.0.0/0\noutbound:0.0.0.0/0\n",
+		s_priv_b64, c_pub_b64
+	);
+	chipvpn_config_command(&server.vpn, cfg);
+
+	chipvpn_address_t c_addr = {0}, s_addr = {0};
+	chipvpn_address_set_ip(&c_addr, "127.0.0.1"); c_addr.port = 40001;
+	chipvpn_address_set_ip(&s_addr, "127.0.0.1"); s_addr.port = 51820;
+
+	/* address: made the client an initiator, its timer sends the first handshake */
+	chipvpn_service(&client.vpn);
+	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
+
+	/* the server's new session can run out, before it had nothing to wait for */
+	chipvpn_service(&server.vpn);
+	assert_timers_on_time(&server);
+	TEST_ASSERT(shuttle_udp(&server, &client, &s_addr) == 1);
+
+	/* the client's session is current, keepalive:1 comes before its next handshake retry */
+	chipvpn_service(&client.vpn);
+	assert_timers_on_time(&client);
+	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
+	chipvpn_service(&server.vpn);
+	assert_timers_on_time(&server);
+
+	/* the server sends first, it now waits CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT for an answer */
+	uint8_t ip[128];
+	size_t  len = build_ipv4_pkt(ip, "10.8.0.1", "10.8.0.2", "server-first");
+	chipvpn_queue_push(&server.vpn.device.rx_queue, ip, len, NULL);
+	chipvpn_service(&server.vpn);
+	assert_timers_on_time(&server);
+	TEST_ASSERT(shuttle_udp(&server, &client, &s_addr) == 1);
+
+	/* the client owes the server a keepalive */
+	chipvpn_service(&client.vpn);
+	assert_timers_on_time(&client);
+
+	/* a keepalive: line for a peer with a current session */
+	chipvpn_config_command(&server.vpn, "keepalive:1\n");
+	assert_timers_on_time(&server);
 
 	node_cleanup(&client);
 	node_cleanup(&server);
@@ -518,18 +607,16 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	/* the server's session is still waiting for the client's first packet, so the peer is not confirmed yet */
 	chipvpn_peer_t *ephemeral = (chipvpn_peer_t *)chipvpn_list_front(&server.vpn.device.peers);
 	ephemeral->last_ipc_tx -= CHIPVPN_IPC_INTERVAL;
-	server.vpn.device.last_service = 0ULL; /* run the peer service now */
+	chipvpn_device_wake_peer(&server.vpn.device, ephemeral); /* the timer was set by hand */
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(server.vpn.ipc.tx.w == server.vpn.ipc.tx.r);
 
 	/* the client's confirming keepalive makes the session current on the server */
-	server.vpn.device.last_service = chipvpn_get_tick(); /* no peer service in this step */
 	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(SESSION_ACTIVE(&ephemeral->keyring.curr));
 
 	/* the daemon asks the ipc server to confirm the peer in use */
-	server.vpn.device.last_service = 0ULL;
 	chipvpn_service(&server.vpn);
 	ipc_pump(&server.vpn.ipc);
 
@@ -539,7 +626,6 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	TEST_ASSERT(strcmp(check, expect) == 0);
 
 	/* no second CHECK before CHIPVPN_IPC_INTERVAL */
-	server.vpn.device.last_service = 0ULL;
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(server.vpn.ipc.tx.w == server.vpn.ipc.tx.r);
 
@@ -554,7 +640,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 
 	/* no confirmation for CHIPVPN_EPHEMERAL_EXPIRY removes the peer, even with an active session */
 	ephemeral->last_ipc_rx -= CHIPVPN_EPHEMERAL_EXPIRY;
-	server.vpn.device.last_service = 0ULL;
+	chipvpn_device_wake_peer(&server.vpn.device, ephemeral);
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(chipvpn_list_empty(&server.vpn.device.peers));
 
@@ -582,20 +668,21 @@ static void test_ephemeral_peer_expiry(void) {
 	snprintf(cmd, sizeof(cmd), "section:peer\npublic:%s\nsection:peer\nephemeral:1\npublic:%s\n", perm_b64, ephem_b64);
 	chipvpn_config_command(&n.vpn, cmd);
 	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 2);
+	assert_timers_on_time(&n);
 
 	/* both peers were last confirmed one second short of CHIPVPN_EPHEMERAL_EXPIRY ago: nothing is removed */
 	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n.vpn.device.peers); p != chipvpn_list_end(&n.vpn.device.peers); p = chipvpn_list_next(p)) {
 		((chipvpn_peer_t *)p)->last_ipc_rx -= CHIPVPN_EPHEMERAL_EXPIRY - 1000ULL;
+		chipvpn_device_wake_peer(&n.vpn.device, (chipvpn_peer_t *)p); /* the timer was set by hand */
 	}
-	n.vpn.device.last_service = 0ULL; /* run the peer service now */
 	chipvpn_service(&n.vpn);
 	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 2);
 
 	/* once CHIPVPN_EPHEMERAL_EXPIRY has passed, only the ephemeral peer is removed */
 	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n.vpn.device.peers); p != chipvpn_list_end(&n.vpn.device.peers); p = chipvpn_list_next(p)) {
 		((chipvpn_peer_t *)p)->last_ipc_rx -= 1000ULL;
+		chipvpn_device_wake_peer(&n.vpn.device, (chipvpn_peer_t *)p);
 	}
-	n.vpn.device.last_service = 0ULL;
 	chipvpn_service(&n.vpn);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, perm_pub) != NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, ephem_pub) == NULL);
@@ -760,6 +847,7 @@ static void test_real_udp_and_ipc_sockets(void) {
 int main(void) {
 	TEST_RUN(test_config_command_device_peer_and_remove);
 	TEST_RUN(test_end_to_end_tunnel_ipv4_and_ipv6);
+	TEST_RUN(test_peer_timers_follow_the_packets);
 	TEST_RUN(test_tunnel_allowedips_and_firewall_drops);
 	TEST_RUN(test_endpoint_roaming_and_tamper_protection);
 	TEST_RUN(test_dynamic_ipc_auth_and_replay);

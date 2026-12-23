@@ -125,6 +125,7 @@ static void chipvpn_handle_auth(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	}
 
 	chipvpn_peer_complete_handshake(peer, &vpn->device, &vpn->udp, address, false);
+	chipvpn_device_wake_peer(&vpn->device, peer);
 }
 
 /* handshake response to an initiation we just sent */
@@ -148,6 +149,7 @@ static void chipvpn_handle_auth_reply(chipvpn_t *vpn, uint8_t *buffer, size_t si
 	}
 
 	chipvpn_peer_complete_handshake(peer, &vpn->device, &vpn->udp, address, true);
+	chipvpn_device_wake_peer(&vpn->device, peer);
 }
 
 /* cookie reply from an overloaded peer */
@@ -217,6 +219,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	/* promote session if remote peer uses new session, session must not be used after this */
 	if(session == &peer->keyring.next) {
 		chipvpn_noise_promote_session(&peer->keyring);
+		chipvpn_device_wake_peer(&vpn->device, peer);
 	}
 
 	/* keepalive packet, update timers */
@@ -228,6 +231,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 
 	/* we owe remote a keepalive packet */
 	PEER_ACK_ARM(peer, PEER_ACK_OWE_RX);
+	chipvpn_device_wake_peer(&vpn->device, peer);
 
 	/* unpad plaintext to ip total length */
 	size_t unpadded = chipvpn_packet_unpad_ip(payload, payload_size);
@@ -339,6 +343,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 
 		/* remote peer owe us a keepalive or a packet */
 		PEER_ACK_ARM(peer, PEER_ACK_OWE_TX);
+		chipvpn_device_wake_peer(&vpn->device, peer);
 
 		/* any outbound packet is considered sending a keepalive packet */
 		peer->last_transmission = chipvpn_get_tick();
