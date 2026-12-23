@@ -17,6 +17,7 @@ LIB_SOURCES = \
 	src/device.c \
 	src/trie.c \
 	src/hashtable.c \
+	src/timer.c \
 	src/ipc.c \
 	src/list.c \
 	src/log.c \
