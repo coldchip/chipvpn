@@ -192,7 +192,7 @@ static void test_config_command_device_peer_and_remove(void) {
 	snprintf(cfg, sizeof(cfg), "remove:%s\n", peer_pub_b64);
 	chipvpn_config_command(&n.vpn, cfg);
 	TEST_ASSERT(chipvpn_list_empty(&n.vpn.device.peers));
-	TEST_ASSERT(n.vpn.device.peers_allowedips.root4 == NULL && n.vpn.device.peers_allowedips.root6 == NULL);
+	TEST_ASSERT(n.vpn.device.peers_allow.root4 == NULL && n.vpn.device.peers_allow.root6 == NULL);
 
 	node_cleanup(&n);
 }
