@@ -73,6 +73,8 @@ typedef struct chipvpn_device {
 	chipvpn_ratelimit_t ratelimit;
 
 	uint64_t last_service;
+	/* the peer the current pass of the peer timers continues from, NULL between passes, see chipvpn_device_service() */
+	chipvpn_list_node_t *service_next;
 
 	char *postup;
 	char *postdown;

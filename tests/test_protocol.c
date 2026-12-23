@@ -642,6 +642,46 @@ static void test_ipc_key_commands(void) {
 	node_cleanup(&n);
 }
 
+static void test_peer_timers_send_more_than_the_queue_holds(void) {
+	userspace_node_t n;
+	node_init(&n);
+
+	/* more peers due for a keepalive than the udp tx queue holds */
+	enum { PEERS = 100 };
+	for(int i = 0; i < PEERS; i++) {
+		uint8_t pub[32];
+		char b64[64], cmd[256];
+		new_key(pub, b64);
+		snprintf(cmd, sizeof(cmd), "section:peer\npublic:%s\nkeepalive:25\n", b64);
+		chipvpn_config_command(&n.vpn, cmd);
+
+		/* a current session from a responder handshake, and an address to send to */
+		chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, pub);
+		chipvpn_packet_auth_reply_t reply;
+		TEST_ASSERT(peer && chipvpn_noise_produce_reply(&n.vpn.device, peer, &reply) == CHIPVPN_NOISE_OK);
+		chipvpn_noise_derive_session(&peer->keyring, &peer->handshake, false);
+		chipvpn_noise_promote_session(&peer->keyring);
+		TEST_ASSERT(chipvpn_address_set_ip(&peer->address, "127.0.0.1"));
+		peer->address.port      = 51820;
+		peer->last_transmission = chipvpn_get_tick() - 25000ULL;
+	}
+	TEST_ASSERT(PEERS > n.vpn.udp.tx_queue.total_size);
+
+	/* the main loop sends what the timers queued between calls, so every peer gets its keepalive in the same pass */
+	size_t sent = 0;
+	n.vpn.device.last_service = 0ULL;
+	for(int round = 0; round < 50; round++) {
+		chipvpn_device_service(&n.vpn.device, &n.vpn.udp, &n.vpn.ipc);
+		while(chipvpn_queue_pop_acquire(&n.vpn.udp.tx_queue)) {
+			chipvpn_queue_pop_commit(&n.vpn.udp.tx_queue);
+			sent++;
+		}
+	}
+	TEST_ASSERT(sent == PEERS);
+
+	node_cleanup(&n);
+}
+
 static void test_config_lines_take_effect_as_they_arrive(void) {
 	userspace_node_t n;
 	node_init(&n);
@@ -766,6 +806,7 @@ int main(void) {
 	TEST_RUN(test_ephemeral_peer_expiry);
 	TEST_RUN(test_ipc_key_commands);
 	TEST_RUN(test_config_lines_take_effect_as_they_arrive);
+	TEST_RUN(test_peer_timers_send_more_than_the_queue_holds);
 	TEST_RUN(test_real_udp_and_ipc_sockets);
 	TEST_SUMMARY("test_protocol");
 	return 0;

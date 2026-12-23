@@ -90,6 +90,10 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 }
 
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
+	if(device->service_next == &peer->node) {
+		device->service_next = chipvpn_list_next(&peer->node);
+	}
+
 	chipvpn_list_remove(&peer->node);
 	chipvpn_trie_remove(&device->peers_allowedips, &peer->node_allowedips);
 	chipvpn_hashtable_remove(&device->peers_pubkey, &peer->node_pubkey);
@@ -337,19 +341,46 @@ static void chipvpn_device_dashboard_render(chipvpn_device_t *device) {
 	chipvpn_log_status("%s", dashboard_buffer);
 }
 
+/* peers serviced per call at most, so a call never holds up packets for long */
+#define CHIPVPN_SERVICE_BATCH 1024U
+
+/* room for what one peer's timers can send at once: a handshake initiation, a keepalive and an ipc line */
+static bool chipvpn_device_service_room(chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
+	return udp->tx_queue.total_size - udp->tx_queue.size >= 2U && chipvpn_ipc_room(ipc, 128U);
+}
+
+/*
+ * the peer timers. a pass over every peer starts every 500 ms and is spread over as many calls as it needs: a call
+ * services up to CHIPVPN_SERVICE_BATCH peers, and stops at a peer that has something to send while the udp tx queue
+ * or the ipc buffer is full, so the main loop sends what is queued before the pass goes on from that peer. a full
+ * queue holds the pass up for 500 ms at most, after that sends that don't fit fail as they did before.
+ */
 void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
 	uint64_t now = chipvpn_get_tick();
 
-	if(!GTEQ(now, device->last_service + 500ULL)) {
-		return;
+	if(!device->service_next) {
+		if(!GTEQ(now, device->last_service + 500ULL)) {
+			return;
+		}
+
+		device->last_service = now;
+		device->service_next = chipvpn_list_begin(&device->peers);
+
+		if(chipvpn_log_status_enabled()) {
+			chipvpn_device_dashboard_render(device);
+		}
 	}
 
-	device->last_service = now;
+	bool wait = LT(now, device->last_service + 500ULL);
 
-	chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers);
-	while(p != chipvpn_list_end(&device->peers)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t *)p;
-		p = chipvpn_list_next(p);
+	for(size_t i = 0; i < CHIPVPN_SERVICE_BATCH && device->service_next != chipvpn_list_end(&device->peers); i++) {
+		chipvpn_peer_t *peer = (chipvpn_peer_t *)device->service_next;
+
+		if(wait && (PEER_REKEY(peer) || PEER_KEEPALIVE(peer) || PEER_CONFIRM(peer)) && !chipvpn_device_service_room(udp, ipc)) {
+			return;
+		}
+
+		device->service_next = chipvpn_list_next(device->service_next);
 
 		if(PEER_EXPIRE(peer)) {
 			chipvpn_device_remove_peer(device, peer);
@@ -359,8 +390,8 @@ void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvp
 		chipvpn_peer_service(peer, device, udp, ipc);
 	}
 
-	if(chipvpn_log_status_enabled()) {
-		chipvpn_device_dashboard_render(device);
+	if(device->service_next == chipvpn_list_end(&device->peers)) {
+		device->service_next = NULL;
 	}
 }
 

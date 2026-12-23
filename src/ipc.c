@@ -135,6 +135,11 @@ bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr) {
 	return true;
 }
 
+/* whether a line of size bytes fits in the tx buffer, a disconnected ipc queues nothing so it never needs room */
+bool chipvpn_ipc_room(chipvpn_ipc_t *ipc, size_t size) {
+	return ipc->state != CHIPVPN_IPC_CONNECTED || chipvpn_ipc_buf_free(&ipc->tx) >= size;
+}
+
 bool chipvpn_ipc_printf(chipvpn_ipc_t *ipc, const char *format, ...) {
 	if(ipc->state != CHIPVPN_IPC_CONNECTED) {
 		return false;

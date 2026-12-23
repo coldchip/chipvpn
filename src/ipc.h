@@ -47,6 +47,7 @@ typedef struct __attribute__((__packed__)) {
 } chipvpn_auth_replay_t;
 
 bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr);
+bool chipvpn_ipc_room(chipvpn_ipc_t *ipc, size_t size);
 __attribute__((format(printf, 2, 3)))
 bool chipvpn_ipc_printf(chipvpn_ipc_t *ipc, const char *format, ...);
 bool chipvpn_ipc_readline(chipvpn_ipc_t *ipc, char *line, size_t size);
