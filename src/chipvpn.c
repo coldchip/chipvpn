@@ -40,6 +40,19 @@ bool chipvpn_init(chipvpn_t *vpn, const chipvpn_address_t *endpoint) {
 	return true;
 }
 
+/* how long select() may sleep: until the earliest peer timer, max ms at most */
+uint64_t chipvpn_timeout(chipvpn_t *vpn, uint64_t max) {
+	uint64_t now  = chipvpn_update_tick();
+	uint64_t next = chipvpn_timer_next(&vpn->device.peers_timer);
+
+	/* a due peer that didn't fit in the full udp tx queue waits for the socket, which wakes select() once writable */
+	if(LTEQ(next, now)) {
+		return chipvpn_queue_push_acquire(&vpn->udp.tx_queue) ? 0ULL : max;
+	}
+
+	return MIN(next - now, max);
+}
+
 void chipvpn_poll(chipvpn_t *vpn, uint64_t timeout) {
 	struct timeval tv;
 	tv.tv_sec  = (time_t)(timeout / 1000);

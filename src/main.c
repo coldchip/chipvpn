@@ -109,8 +109,9 @@ int chipvpn_main(int argc, char const *argv[]) {
 		}
 	}
 
+	/* select() sleeps until the next peer timer, and at most 200 ms for the ipc reconnect and the dashboard */
 	while(!quit) {
-		chipvpn_poll(&vpn, 200);
+		chipvpn_poll(&vpn, chipvpn_timeout(&vpn, 200));
 		if(!quit) {
 			chipvpn_service(&vpn);
 		}

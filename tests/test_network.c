@@ -222,6 +222,7 @@ static void test_timer_heap_against_a_list(void) {
 		}
 
 		TEST_ASSERT(timer.size == in);
+		TEST_ASSERT(chipvpn_timer_next(&timer) == earliest);
 		if(in > 0) {
 			timer_item_t *first = chipvpn_timer_due(&timer, earliest);
 			TEST_ASSERT(first && first->in && first->node.at == earliest);

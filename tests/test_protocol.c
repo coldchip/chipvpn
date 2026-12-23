@@ -372,6 +372,34 @@ static void test_peer_timers_follow_the_packets(void) {
 	node_cleanup(&server);
 }
 
+static void test_poll_timeout_follows_the_peer_timers(void) {
+	userspace_node_t n;
+	node_init(&n);
+
+	/* no peer, or one with nothing armed: select() sleeps as long as it may */
+	TEST_ASSERT(chipvpn_timeout(&n.vpn, 200) == 200);
+	chipvpn_config_command(&n.vpn, "section:peer\n");
+	TEST_ASSERT(chipvpn_timeout(&n.vpn, 200) == 200);
+
+	/* it wakes for the next peer timer, the clock is real so allow for some time to pass */
+	chipvpn_peer_t *peer = (chipvpn_peer_t *)chipvpn_list_front(&n.vpn.device.peers);
+	chipvpn_timer_update(&n.vpn.device.peers_timer, &peer->node_timer, chipvpn_update_tick() + 150ULL);
+	uint64_t timeout = chipvpn_timeout(&n.vpn, 200);
+	TEST_ASSERT(timeout > 100 && timeout <= 150);
+
+	/* an endpoint makes a handshake due now, so it doesn't sleep at all */
+	chipvpn_config_command(&n.vpn, "address:127.0.0.1:51820\n");
+	TEST_ASSERT(chipvpn_timeout(&n.vpn, 200) == 0);
+
+	/* unless the udp tx queue is full: it then waits for the socket instead of spinning */
+	while(chipvpn_queue_push_acquire(&n.vpn.udp.tx_queue)) {
+		chipvpn_queue_push_commit(&n.vpn.udp.tx_queue);
+	}
+	TEST_ASSERT(chipvpn_timeout(&n.vpn, 200) == 200);
+
+	node_cleanup(&n);
+}
+
 static void test_tunnel_allowedips_and_firewall_drops(void) {
 	userspace_node_t client, server;
 	node_init(&client);
@@ -848,6 +876,7 @@ int main(void) {
 	TEST_RUN(test_config_command_device_peer_and_remove);
 	TEST_RUN(test_end_to_end_tunnel_ipv4_and_ipv6);
 	TEST_RUN(test_peer_timers_follow_the_packets);
+	TEST_RUN(test_poll_timeout_follows_the_peer_timers);
 	TEST_RUN(test_tunnel_allowedips_and_firewall_drops);
 	TEST_RUN(test_endpoint_roaming_and_tamper_protection);
 	TEST_RUN(test_dynamic_ipc_auth_and_replay);
