@@ -40,7 +40,13 @@ extern "C"
 #define PEER_NEXT_IPC_EXPIRY(peer)  ((peer)->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY)
 
 /* base state predicates */
-#define PEER_INITIATOR(peer) ((peer)->config.endpoint.port > 0U)
+#define PEER_INITIATOR(peer) ( \
+	(peer)->keyring.curr.initiator || \
+	( \
+		!SESSION_ACTIVE(&(peer)->keyring.curr) && \
+		peer->address.type != CHIPVPN_ADDRESS_NONE \
+	) \
+)
 
 /* event times: the tick something happens at, TIMER_NOW when it is due already, TIMER_NEVER when it isn't armed */
 #define TIMER_NEVER UINT64_MAX
