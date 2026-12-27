@@ -177,7 +177,7 @@ bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16
 	}
 
 	peer->config.endpoint.port = port;
-	
+
 	return true;
 }
 

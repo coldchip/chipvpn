@@ -80,7 +80,6 @@ static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) {
 	TIMER_WHEN(PEER_INITIATOR(peer), SESSION_NEXT_INACTIVE(&(peer)->keyring.curr)) \
 )
 
-
 #define PEER_PERIODIC_KEEPALIVE_AT(peer) TIMER_WHEN( \
 	(peer)->config.keepalive > 0U && \
 	SESSION_ACTIVE(&(peer)->keyring.curr), \
