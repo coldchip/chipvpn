@@ -86,9 +86,9 @@ static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) {
 	PEER_NEXT_KEEPALIVE(peer) \
 )
 
-#define SESSION_EXPIRE_AT(s) TIMER_WHEN( \
-	(s)->last_created != 0ULL, \
-	SESSION_NEXT_INACTIVE(s) \
+#define SESSION_EXPIRE_AT(session) TIMER_WHEN( \
+	(session)->last_created != 0ULL, \
+	SESSION_NEXT_INACTIVE(session) \
 )
 
 /* top-level event times */
