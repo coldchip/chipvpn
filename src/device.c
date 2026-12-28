@@ -73,7 +73,7 @@ bool chipvpn_device_init(chipvpn_device_t *device) {
 	return true;
 }
 
-/* the new peer has no key or allowed ips yet, config.c files it with chipvpn_device_sync_peer() as they are set */
+/* the new peer has no key or allowed ips yet, config.c calls it with chipvpn_device_sync_peer() as they are being set */
 chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	chipvpn_peer_t *peer = chipvpn_peer_create();
 	if(!peer) {
@@ -84,12 +84,13 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	peer->last_ipc_tx = now;
 	peer->last_ipc_rx = now;
 
-	/* nothing is armed yet, the config lines and packets that arm a timer wake the peer */
+	/* nothing is armed yet, the peer is filed with nothing due */
 	if(!chipvpn_timer_insert(&device->peers_timer, &peer->node_timer, TIMER_NEVER, peer)) {
 		chipvpn_peer_free(peer);
 		return NULL;
 	}
 
+	/* woken like after any other change, so its next event is worked out in one place */
 	chipvpn_device_wake_peer(device, peer);
 
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
@@ -97,6 +98,7 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	return peer;
 }
 
+/* removes peer and clean up any lookups of itself from device */
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	chipvpn_list_remove(&peer->node);
 	chipvpn_timer_remove(&device->peers_timer, &peer->node_timer);
@@ -110,10 +112,7 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
 	chipvpn_peer_free(peer);
 }
 
-/*
- * call it after something that can bring one of the peer's events forward: a new session, an armed ack or a config
- * line. an event that moved later is left alone, the peer then wakes early once and finds nothing due.
- */
+/* needs to be called for any updates to the peer that affects the peer's timer trajectory */
 void chipvpn_device_wake_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	uint64_t next = chipvpn_peer_next_event(peer);
 
@@ -122,7 +121,7 @@ void chipvpn_device_wake_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	}
 }
 
-/* file the peer under its key, indices and allowed ips, false when an insert runs out of memory */
+/* update the device's hashtable and patricia trie lookup with peer's pubkey and allowedips */
 bool chipvpn_device_sync_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	bool success = true;
 
@@ -167,6 +166,7 @@ bool chipvpn_device_sync_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
 	return success;
 }
 
+/* securely returns an empty index of which no peers has used */
 uint32_t chipvpn_device_generate_index(chipvpn_device_t *device) {
 	for(int i = 0; i < 16; i++) {
 		uint32_t index = 0;
