@@ -35,7 +35,7 @@ typedef struct __attribute__((__packed__)) {
 } ipv4_hdr_t;
 
 typedef struct __attribute__((packed)) {
-	uint32_t vtc_flow;   
+	uint32_t vtc_flow;
 	uint16_t payload_len;
 	uint8_t  next_header;
 	uint8_t  hop_limit;
@@ -127,12 +127,12 @@ typedef struct __attribute__((__packed__)) {
 	uint32_t receiver_index;
 	uint8_t nonce[XCHACHA20_NONCE_SIZE];
 	uint8_t cookie[CHIPVPN_COOKIE_SIZE];
-	uint8_t mac[POLY1305_MAC_SIZE]; 
+	uint8_t mac[POLY1305_MAC_SIZE];
 } chipvpn_packet_cookie_t;
 
 typedef struct __attribute__((__packed__)) {
 	uint8_t type;
-	uint8_t padding[3]; 
+	uint8_t padding[3];
 	uint32_t session;
 	uint64_t counter;
 	uint8_t  payload[];

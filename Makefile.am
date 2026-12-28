@@ -46,7 +46,7 @@ tests_test_random_LDADD     = -lm
 
 CFLAGS  = -O3 -std=gnu99 -Wall -Wextra
 LDFLAGS = -s
-LDADD = 
+LDADD =
 
 MAINTAINERCLEANFILES =                                  \
         aclocal.m4 config.guess config.xml              \
