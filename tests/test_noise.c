@@ -147,7 +147,7 @@ static void test_normal_handshake_and_psk(void) {
 	TEST_ASSERT(chipvpn_noise_consume_connect(&fx.s_dev, &out, &auth, NULL) == CHIPVPN_NOISE_ERR_TIMESTAMP);
 
 	TEST_ASSERT(produce_reply(&fx.s_dev, fx.p_on_s, &reply) == CHIPVPN_NOISE_OK);
-	chipvpn_noise_derive_session(&fx.p_on_s->keyring, &fx.p_on_s->handshake, false);
+	chipvpn_noise_keyring_derive(&fx.p_on_s->keyring, &fx.p_on_s->handshake, false);
 	TEST_ASSERT(fx.p_on_s->cookie.has_mac1);
 	TEST_ASSERT(chipvpn_cookie_check_mac1(&fx.c_dev, &reply, sizeof(reply)));
 
@@ -157,9 +157,9 @@ static void test_normal_handshake_and_psk(void) {
 	fx.p_on_c->config.psk[0] ^= 0xFF;
 
 	TEST_ASSERT(chipvpn_noise_consume_reply(&fx.c_dev, &out, &reply) == CHIPVPN_NOISE_OK);
-	chipvpn_noise_derive_session(&fx.p_on_c->keyring, &fx.p_on_c->handshake, true);
-	TEST_ASSERT(chipvpn_noise_promote_session(&fx.p_on_c->keyring));
-	TEST_ASSERT(chipvpn_noise_promote_session(&fx.p_on_s->keyring));
+	chipvpn_noise_keyring_derive(&fx.p_on_c->keyring, &fx.p_on_c->handshake, true);
+	TEST_ASSERT(chipvpn_noise_keyring_promote(&fx.p_on_c->keyring));
+	TEST_ASSERT(chipvpn_noise_keyring_promote(&fx.p_on_s->keyring));
 
 	TEST_ASSERT(!fx.p_on_c->cookie.has_mac1);
 	TEST_ASSERT(fx.p_on_s->cookie.has_mac1);
@@ -278,7 +278,7 @@ static void test_bidirectional_auth_reply_cookie_and_expiry(void) {
 	TEST_ASSERT(produce_connect(&fx.c_dev, fx.p_on_c, &auth) == CHIPVPN_NOISE_OK);
 	TEST_ASSERT(chipvpn_noise_consume_connect(&fx.s_dev, &out, &auth, NULL) == CHIPVPN_NOISE_OK);
 	TEST_ASSERT(produce_reply(&fx.s_dev, fx.p_on_s, &reply) == CHIPVPN_NOISE_OK);
-	chipvpn_noise_derive_session(&fx.p_on_s->keyring, &fx.p_on_s->handshake, false);
+	chipvpn_noise_keyring_derive(&fx.p_on_s->keyring, &fx.p_on_s->handshake, false);
 
 	/* overloaded initiator challenges AUTH_REPLY */
 	TEST_ASSERT(chipvpn_cookie_check_mac1(&fx.c_dev, &reply, sizeof(reply)));
@@ -293,7 +293,7 @@ static void test_bidirectional_auth_reply_cookie_and_expiry(void) {
 	TEST_ASSERT(produce_connect(&fx.c_dev, fx.p_on_c, &auth) == CHIPVPN_NOISE_OK);
 	TEST_ASSERT(chipvpn_noise_consume_connect(&fx.s_dev, &out, &auth, NULL) == CHIPVPN_NOISE_OK);
 	TEST_ASSERT(produce_reply(&fx.s_dev, fx.p_on_s, &reply) == CHIPVPN_NOISE_OK);
-	chipvpn_noise_derive_session(&fx.p_on_s->keyring, &fx.p_on_s->handshake, false);
+	chipvpn_noise_keyring_derive(&fx.p_on_s->keyring, &fx.p_on_s->handshake, false);
 	TEST_ASSERT(chipvpn_cookie_check_mac2(&fx.c_dev, &reply, sizeof(reply), &fx.s_addr));
 	TEST_ASSERT(chipvpn_noise_consume_reply(&fx.c_dev, &out, &reply) == CHIPVPN_NOISE_OK);
 
@@ -390,7 +390,7 @@ static void test_overload_detector_and_session_timers(void) {
 
 	mock_tick += (CHIPVPN_REJECT_AFTER_TIME - CHIPVPN_REKEY_AFTER_TIME);
 	TEST_ASSERT(!chipvpn_noise_session_active(&peer->keyring.curr));
-	chipvpn_noise_expire_session(&peer->keyring);
+	chipvpn_noise_keyring_expire(&peer->keyring);
 	TEST_ASSERT(peer->keyring.curr.last_created == 0ULL);
 
 	chipvpn_peer_free(peer);
@@ -401,12 +401,12 @@ static void test_session_rotation_prev_current_next(void) {
 	fixture_init(&fx);
 
 	/* promoting with no active next session is a no-op */
-	TEST_ASSERT(!chipvpn_noise_promote_session(&fx.p_on_s->keyring));
+	TEST_ASSERT(!chipvpn_noise_keyring_promote(&fx.p_on_s->keyring));
 
 	/* session #1 */
 	fx.p_on_s->keyring.next.last_created = mock_tick;
 	fx.p_on_s->keyring.next.inbound.id   = 101U;
-	TEST_ASSERT(chipvpn_noise_promote_session(&fx.p_on_s->keyring));
+	TEST_ASSERT(chipvpn_noise_keyring_promote(&fx.p_on_s->keyring));
 	TEST_ASSERT(fx.p_on_s->keyring.curr.inbound.id == 101U);
 	TEST_ASSERT(fx.p_on_s->keyring.next.inbound.id == 0U);
 
@@ -423,7 +423,7 @@ static void test_session_rotation_prev_current_next(void) {
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 101U) == fx.p_on_s && found == &fx.p_on_s->keyring.curr);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 202U) == fx.p_on_s && found == &fx.p_on_s->keyring.next);
 
-	TEST_ASSERT(chipvpn_noise_promote_session(&fx.p_on_s->keyring));
+	TEST_ASSERT(chipvpn_noise_keyring_promote(&fx.p_on_s->keyring));
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 101U) == fx.p_on_s && found == &fx.p_on_s->keyring.prev);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 202U) == fx.p_on_s && found == &fx.p_on_s->keyring.curr);
 
@@ -431,7 +431,7 @@ static void test_session_rotation_prev_current_next(void) {
 	mock_tick += 120000ULL;
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 101U) == NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 202U) == fx.p_on_s);
-	chipvpn_noise_expire_session(&fx.p_on_s->keyring);
+	chipvpn_noise_keyring_expire(&fx.p_on_s->keyring);
 	TEST_ASSERT(fx.p_on_s->keyring.prev.last_created == 0ULL);
 	TEST_ASSERT(fx.p_on_s->keyring.curr.inbound.id == 202U);
 

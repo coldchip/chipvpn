@@ -132,12 +132,12 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 		return false;
 	}
 
-	chipvpn_noise_derive_session(&peer->keyring, &peer->handshake, initiator);
+	chipvpn_noise_keyring_derive(&peer->keyring, &peer->handshake, initiator);
 	peer->address = *address;
 	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_TX);
 
 	if(initiator) {
-		chipvpn_noise_promote_session(&peer->keyring);
+		chipvpn_noise_keyring_promote(&peer->keyring);
 		chipvpn_peer_send_keepalive(peer, udp);
 	}
 
@@ -272,7 +272,7 @@ uint64_t chipvpn_peer_next_event(const chipvpn_peer_t *peer) {
 		chipvpn_timer_or(chipvpn_peer_rekey_at(peer), chipvpn_peer_keepalive_at(peer)),
 		chipvpn_timer_or(
 			chipvpn_timer_or(chipvpn_peer_confirm_at(peer), chipvpn_peer_expire_at(peer)),
-			chipvpn_noise_keyring_expire_at(&peer->keyring)
+			chipvpn_noise_keyring_prune_at(&peer->keyring)
 		)
 	);
 }
@@ -285,8 +285,10 @@ bool chipvpn_peer_expire_due(const chipvpn_peer_t *p)    { return chipvpn_timer_
 
 
 uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
-	/* peer lifecycle service */
-	chipvpn_noise_expire_session(&peer->keyring);
+	/* whenever a session in keyring has expired */
+	if(chipvpn_noise_keyring_prune_due(&peer->keyring)) {
+		chipvpn_noise_keyring_prune(&peer->keyring);
+	}
 
 	/* whenever peer requires a rekey */
 	if(chipvpn_peer_rekey_due(peer)) {

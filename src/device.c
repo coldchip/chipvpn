@@ -203,33 +203,33 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_address(chipvpn_device_t *device, 
 	return chipvpn_trie_lookup(&device->peers_allow, address);
 }
 
-chipvpn_peer_t *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device, uint32_t session_id) {
-	if(session_id == 0) {
+chipvpn_peer_t *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device, uint32_t index) {
+	if(index == 0) {
 		return NULL;
 	}
 
-	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->peers_index, session_id);
+	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->peers_index, index);
 	if(!node || !node->value) {
 		return NULL;
 	}
 
 	chipvpn_peer_t *peer = (chipvpn_peer_t*)node->value;
-	if(session_id != peer->handshake.inbound_id) {
+	if(index != peer->handshake.inbound_id) {
 		return NULL;
 	}
 
 	return peer;
 }
 
-chipvpn_peer_t *chipvpn_device_lookup_peer_by_session(chipvpn_device_t *device, chipvpn_noise_session_t **session_out, uint32_t session_id) {
-	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->peers_index, session_id);
+chipvpn_peer_t *chipvpn_device_lookup_peer_by_session(chipvpn_device_t *device, chipvpn_noise_session_t **session_out, uint32_t index) {
+	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->peers_index, index);
 	if(!node || !node->value) {
 		return NULL;
 	}
 
 	chipvpn_peer_t *peer = (chipvpn_peer_t*)node->value;
 
-	chipvpn_noise_session_t *session = chipvpn_noise_lookup_session(&peer->keyring, session_id);
+	chipvpn_noise_session_t *session = chipvpn_noise_keyring_lookup(&peer->keyring, index);
 	if(!session) {
 		return NULL;
 	}

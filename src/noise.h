@@ -72,6 +72,7 @@ typedef struct {
 	uint8_t hash_key[BLAKE2S_HASH_SIZE];
 } chipvpn_noise_handshake_t;
 
+/* noise functions */
 void                      chipvpn_noise_concat(uint8_t *hash, const uint8_t *src, size_t size);
 void                      chipvpn_noise_init(uint8_t *chain_key, uint8_t *hash_key, const uint8_t *peer_pub);
 bool                      chipvpn_noise_generate_keypair(uint8_t *public_key, uint8_t *private_key);
@@ -88,18 +89,20 @@ int                       chipvpn_noise_consume_connect(chipvpn_device_t *device
 int                       chipvpn_noise_produce_reply(chipvpn_device_t *device, chipvpn_peer_t *peer, chipvpn_packet_auth_reply_t *packet);
 int                       chipvpn_noise_consume_reply(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_auth_reply_t *packet);
 
-void                      chipvpn_noise_derive_session(chipvpn_noise_keyring_t *ring, chipvpn_noise_handshake_t *handshake, bool initiator);
-chipvpn_noise_session_t  *chipvpn_noise_lookup_session(chipvpn_noise_keyring_t *ring, uint32_t id);
-bool                      chipvpn_noise_promote_session(chipvpn_noise_keyring_t *ring);
-void                      chipvpn_noise_expire_session(chipvpn_noise_keyring_t *ring);
-
-/* session timer logic */
+/* session functions */
 uint64_t                  chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session);
 uint64_t                  chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session);
 uint64_t                  chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session);
-uint64_t                  chipvpn_noise_keyring_expire_at(const chipvpn_noise_keyring_t *keyring);
 bool                      chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session);
 bool                      chipvpn_noise_session_active(const chipvpn_noise_session_t *session);
+
+/* keyring functions */
+void                      chipvpn_noise_keyring_derive(chipvpn_noise_keyring_t *keyring, chipvpn_noise_handshake_t *handshake, bool initiator);
+chipvpn_noise_session_t  *chipvpn_noise_keyring_lookup(chipvpn_noise_keyring_t *keyring, uint32_t index);
+bool                      chipvpn_noise_keyring_promote(chipvpn_noise_keyring_t *keyring);
+void                      chipvpn_noise_keyring_prune(chipvpn_noise_keyring_t *keyring);
+uint64_t                  chipvpn_noise_keyring_prune_at(const chipvpn_noise_keyring_t *keyring);
+bool                      chipvpn_noise_keyring_prune_due(const chipvpn_noise_keyring_t *keyring);
 
 #ifdef __cplusplus
 }

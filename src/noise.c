@@ -357,7 +357,31 @@ int chipvpn_noise_consume_reply(chipvpn_device_t *device, chipvpn_peer_t **peer_
 	return CHIPVPN_NOISE_OK;
 }
 
-void chipvpn_noise_derive_session(chipvpn_noise_keyring_t *keyring, chipvpn_noise_handshake_t *handshake, bool initiator) {
+/* session functions */
+uint64_t chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session) {
+	return session->last_created + CHIPVPN_REKEY_AFTER_TIME;
+}
+
+uint64_t chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session) {
+	return session->last_created + CHIPVPN_REJECT_AFTER_TIME;
+}
+
+uint64_t chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session) {
+	return chipvpn_timer_when(session->last_created != 0ULL, chipvpn_noise_session_next_inactive(session));
+}
+
+bool chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session) {
+	uint64_t now = chipvpn_get_tick();
+	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_stale(session));
+}
+
+bool chipvpn_noise_session_active(const chipvpn_noise_session_t *session) {
+	uint64_t now = chipvpn_get_tick();
+	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_inactive(session));
+}
+
+/* keyring functions */
+void chipvpn_noise_keyring_derive(chipvpn_noise_keyring_t *keyring, chipvpn_noise_handshake_t *handshake, bool initiator) {
 	chipvpn_noise_session_t *next = &keyring->next;
 
 	uint8_t *k1 = initiator ? next->outbound.key : next->inbound.key;
@@ -376,15 +400,15 @@ void chipvpn_noise_derive_session(chipvpn_noise_keyring_t *keyring, chipvpn_nois
 	chipvpn_secure_zero(handshake, sizeof(*handshake));
 }
 
-chipvpn_noise_session_t *chipvpn_noise_lookup_session(chipvpn_noise_keyring_t *keyring, uint32_t id) {
-	if(id == 0) return NULL;
-	if(id == keyring->curr.inbound.id && chipvpn_noise_session_active(&keyring->curr)) return &keyring->curr;
-	if(id == keyring->prev.inbound.id && chipvpn_noise_session_active(&keyring->prev)) return &keyring->prev;
-	if(id == keyring->next.inbound.id && chipvpn_noise_session_active(&keyring->next)) return &keyring->next;
+chipvpn_noise_session_t *chipvpn_noise_keyring_lookup(chipvpn_noise_keyring_t *keyring, uint32_t index) {
+	if(index == 0) return NULL;
+	if(index == keyring->curr.inbound.id && chipvpn_noise_session_active(&keyring->curr)) return &keyring->curr;
+	if(index == keyring->prev.inbound.id && chipvpn_noise_session_active(&keyring->prev)) return &keyring->prev;
+	if(index == keyring->next.inbound.id && chipvpn_noise_session_active(&keyring->next)) return &keyring->next;
 	return NULL;
 }
 
-bool chipvpn_noise_promote_session(chipvpn_noise_keyring_t *keyring) {
+bool chipvpn_noise_keyring_promote(chipvpn_noise_keyring_t *keyring) {
 	if(!chipvpn_noise_session_active(&keyring->next)) {
 		return false;
 	}
@@ -399,7 +423,7 @@ bool chipvpn_noise_promote_session(chipvpn_noise_keyring_t *keyring) {
 	return true;
 }
 
-void chipvpn_noise_expire_session(chipvpn_noise_keyring_t *keyring) {
+void chipvpn_noise_keyring_prune(chipvpn_noise_keyring_t *keyring) {
 	if(keyring->prev.last_created != 0ULL && !chipvpn_noise_session_active(&keyring->prev)) {
 		chipvpn_secure_zero(&keyring->prev, sizeof(keyring->prev));
 	}
@@ -413,32 +437,13 @@ void chipvpn_noise_expire_session(chipvpn_noise_keyring_t *keyring) {
 	}
 }
 
-/* session timer logic */
-uint64_t chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session) {
-	return session->last_created + CHIPVPN_REKEY_AFTER_TIME;
-}
-
-uint64_t chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session) {
-	return session->last_created + CHIPVPN_REJECT_AFTER_TIME;
-}
-
-uint64_t chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session) {
-	return chipvpn_timer_when(session->last_created != 0ULL, chipvpn_noise_session_next_inactive(session));
-}
-
-uint64_t chipvpn_noise_keyring_expire_at(const chipvpn_noise_keyring_t *keyring) {
+uint64_t chipvpn_noise_keyring_prune_at(const chipvpn_noise_keyring_t *keyring) {
 	return chipvpn_timer_or(
 		chipvpn_noise_session_expire_at(&keyring->prev),
 		chipvpn_timer_or(chipvpn_noise_session_expire_at(&keyring->curr), chipvpn_noise_session_expire_at(&keyring->next))
 	);
 }
 
-bool chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session) {
-	uint64_t now = chipvpn_get_tick();
-	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_stale(session));
-}
-
-bool chipvpn_noise_session_active(const chipvpn_noise_session_t *session) {
-	uint64_t now = chipvpn_get_tick();
-	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_inactive(session));
+bool chipvpn_noise_keyring_prune_due(const chipvpn_noise_keyring_t *keyring) { 
+	return chipvpn_timer_is_due(chipvpn_noise_keyring_prune_at(keyring)); 
 }

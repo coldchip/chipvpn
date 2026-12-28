@@ -232,7 +232,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 
 	/* promote session if remote peer uses new session, session must not be used after this */
 	if(session == &peer->keyring.next) {
-		chipvpn_noise_promote_session(&peer->keyring);
+		chipvpn_noise_keyring_promote(&peer->keyring);
 		chipvpn_device_wake_peer(&vpn->device, peer);
 	}
 
