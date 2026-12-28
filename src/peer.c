@@ -72,7 +72,7 @@ bool chipvpn_peer_send_auth_reply(chipvpn_peer_t *peer, chipvpn_device_t *device
 }
 
 bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
-	if(!chipvpn_queue_push_acquire(&udp->tx_queue) || !SESSION_ACTIVE(&peer->keyring.curr)) {
+	if(!chipvpn_queue_push_acquire(&udp->tx_queue) || !chipvpn_noise_session_active(&peer->keyring.curr)) {
 		return false;
 	}
 
@@ -223,26 +223,26 @@ uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, ch
 	chipvpn_noise_expire_session(&peer->keyring);
 
 	/* whenever peer requires a rekey */
-	if(PEER_REKEY(peer)) {
+	if(chipvpn_peer_rekey_due(peer)) {
 		chipvpn_peer_send_auth(
 			peer, 
 			device, 
 			udp, 
-			PEER_INITIATOR(peer) ? &peer->config.endpoint : &peer->address
+			chipvpn_peer_has_endpoint(peer) ? &peer->config.endpoint : &peer->address
 		);
 	}
 
 	/* whenever peer requires a keepalive */
-	if(PEER_KEEPALIVE(peer)) {
+	if(chipvpn_peer_keepalive_due(peer)) {
 		chipvpn_peer_send_keepalive(peer, udp);
 	}
 
 	/* whenever peer requires a ipc confirmation */
-	if(PEER_CONFIRM(peer)) {
+	if(chipvpn_peer_confirm_due(peer)) {
 		chipvpn_peer_send_ipc(peer, ipc);
 	}
 
-	return PEER_NEXT_EVENT(peer);
+	return chipvpn_peer_next_event(peer);
 }
 
 void chipvpn_peer_free(chipvpn_peer_t *peer) {

@@ -377,14 +377,14 @@ void chipvpn_noise_derive_session(chipvpn_noise_keyring_t *keyring, chipvpn_nois
 
 chipvpn_noise_session_t *chipvpn_noise_lookup_session(chipvpn_noise_keyring_t *keyring, uint32_t id) {
 	if(id == 0) return NULL;
-	if(id == keyring->curr.inbound.id && SESSION_ACTIVE(&keyring->curr)) return &keyring->curr;
-	if(id == keyring->prev.inbound.id && SESSION_ACTIVE(&keyring->prev)) return &keyring->prev;
-	if(id == keyring->next.inbound.id && SESSION_ACTIVE(&keyring->next)) return &keyring->next;
+	if(id == keyring->curr.inbound.id && chipvpn_noise_session_active(&keyring->curr)) return &keyring->curr;
+	if(id == keyring->prev.inbound.id && chipvpn_noise_session_active(&keyring->prev)) return &keyring->prev;
+	if(id == keyring->next.inbound.id && chipvpn_noise_session_active(&keyring->next)) return &keyring->next;
 	return NULL;
 }
 
 bool chipvpn_noise_promote_session(chipvpn_noise_keyring_t *keyring) {
-	if(!SESSION_ACTIVE(&keyring->next)) {
+	if(!chipvpn_noise_session_active(&keyring->next)) {
 		return false;
 	}
 
@@ -399,15 +399,15 @@ bool chipvpn_noise_promote_session(chipvpn_noise_keyring_t *keyring) {
 }
 
 void chipvpn_noise_expire_session(chipvpn_noise_keyring_t *keyring) {
-	if(keyring->prev.last_created != 0ULL && !SESSION_ACTIVE(&keyring->prev)) {
+	if(keyring->prev.last_created != 0ULL && !chipvpn_noise_session_active(&keyring->prev)) {
 		chipvpn_secure_zero(&keyring->prev, sizeof(keyring->prev));
 	}
 
-	if(keyring->curr.last_created != 0ULL && !SESSION_ACTIVE(&keyring->curr)) {
+	if(keyring->curr.last_created != 0ULL && !chipvpn_noise_session_active(&keyring->curr)) {
 		chipvpn_secure_zero(&keyring->curr, sizeof(keyring->curr));
 	}
 
-	if(keyring->next.last_created != 0ULL && !SESSION_ACTIVE(&keyring->next)) {
+	if(keyring->next.last_created != 0ULL && !chipvpn_noise_session_active(&keyring->next)) {
 		chipvpn_secure_zero(&keyring->next, sizeof(keyring->next));
 	}
 }

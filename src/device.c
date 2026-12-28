@@ -85,7 +85,7 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	peer->last_ipc_rx = now;
 
 	/* nothing is armed yet, the config lines and packets that arm a timer wake the peer */
-	if(!chipvpn_timer_insert(&device->peers_timer, &peer->node_timer, PEER_NEXT_EVENT(peer), peer)) {
+	if(!chipvpn_timer_insert(&device->peers_timer, &peer->node_timer, chipvpn_peer_next_event(peer), peer)) {
 		chipvpn_peer_free(peer);
 		return NULL;
 	}
@@ -113,7 +113,7 @@ void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) 
  * line. an event that moved later is left alone, the peer then wakes early once and finds nothing due.
  */
 void chipvpn_device_wake_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
-	uint64_t next = PEER_NEXT_EVENT(peer);
+	uint64_t next = chipvpn_peer_next_event(peer);
 
 	if(LT(next, peer->node_timer.at)) {
 		chipvpn_timer_update(&device->peers_timer, &peer->node_timer, next);
@@ -274,11 +274,11 @@ static __attribute__((format(printf, 1, 2))) void chipvpn_device_dashboard_appen
 }
 
 static int chipvpn_device_dashboard_state(chipvpn_peer_t *peer) {
-	if(SESSION_ACTIVE(&peer->keyring.curr)) {
+	if(chipvpn_noise_session_active(&peer->keyring.curr)) {
 		return DASHBOARD_ONLINE;
 	}
 
-	if(peer->handshake.inbound_id != 0U || SESSION_ACTIVE(&peer->keyring.next)) {
+	if(peer->handshake.inbound_id != 0U || chipvpn_noise_session_active(&peer->keyring.next)) {
 		return DASHBOARD_HANDSHAKING;
 	}
 
@@ -366,7 +366,7 @@ void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvp
 	 */
 	chipvpn_peer_t *peer;
 	while(chipvpn_queue_push_acquire(&udp->tx_queue) && (peer = chipvpn_timer_due(&device->peers_timer, now))) {
-		if(PEER_EXPIRE(peer)) {
+		if(chipvpn_peer_expire_due(peer)) {
 			chipvpn_device_remove_peer(device, peer);
 			continue;
 		}
