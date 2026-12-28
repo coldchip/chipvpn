@@ -85,10 +85,12 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	peer->last_ipc_rx = now;
 
 	/* nothing is armed yet, the config lines and packets that arm a timer wake the peer */
-	if(!chipvpn_timer_insert(&device->peers_timer, &peer->node_timer, chipvpn_peer_next_event(peer), peer)) {
+	if(!chipvpn_timer_insert(&device->peers_timer, &peer->node_timer, TIMER_NEVER, peer)) {
 		chipvpn_peer_free(peer);
 		return NULL;
 	}
+
+	chipvpn_device_wake_peer(device, peer);
 
 	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
 
