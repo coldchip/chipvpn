@@ -367,7 +367,7 @@ uint64_t chipvpn_noise_session_next_inactive(chipvpn_noise_session_t *session) {
 }
 
 uint64_t chipvpn_noise_session_expire_at(chipvpn_noise_session_t *session) {
-	return chipvpn_timer_when(session->last_created != 0ULL, chipvpn_noise_session_next_inactive(session));
+	return chipvpn_timer_event_when(session->last_created != 0ULL, chipvpn_noise_session_next_inactive(session));
 }
 
 bool chipvpn_noise_session_fresh(chipvpn_noise_session_t *session) {
@@ -438,12 +438,12 @@ void chipvpn_noise_keyring_prune(chipvpn_noise_keyring_t *keyring) {
 }
 
 uint64_t chipvpn_noise_keyring_prune_at(chipvpn_noise_keyring_t *keyring) {
-	return chipvpn_timer_or(
+	return chipvpn_timer_event_or(
 		chipvpn_noise_session_expire_at(&keyring->prev),
-		chipvpn_timer_or(chipvpn_noise_session_expire_at(&keyring->curr), chipvpn_noise_session_expire_at(&keyring->next))
+		chipvpn_timer_event_or(chipvpn_noise_session_expire_at(&keyring->curr), chipvpn_noise_session_expire_at(&keyring->next))
 	);
 }
 
 bool chipvpn_noise_keyring_prune_due(chipvpn_noise_keyring_t *keyring) { 
-	return chipvpn_timer_is_due(chipvpn_noise_keyring_prune_at(keyring)); 
+	return chipvpn_timer_event_due(chipvpn_noise_keyring_prune_at(keyring));
 }

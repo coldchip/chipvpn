@@ -43,10 +43,10 @@ void                  *chipvpn_timer_due(chipvpn_timer_t *timer, uint64_t now);
 uint64_t               chipvpn_timer_next(chipvpn_timer_t *timer);
 
 /* event time combinators */
-static inline uint64_t chipvpn_timer_when(bool armed, uint64_t at) { return armed ? at : TIMER_NEVER; }
-static inline uint64_t chipvpn_timer_or(uint64_t a, uint64_t b)    { return a < b ? a : b; }
-static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b)   { return a > b ? a : b; }
-static inline bool     chipvpn_timer_is_due(uint64_t at)           { return chipvpn_get_tick() >= at; }
+static inline uint64_t chipvpn_timer_event_when(bool armed, uint64_t at) { return armed ? at : TIMER_NEVER; }
+static inline uint64_t chipvpn_timer_event_or(uint64_t a, uint64_t b)    { return a < b ? a : b; }
+static inline uint64_t chipvpn_timer_event_and(uint64_t a, uint64_t b)   { return a > b ? a : b; }
+static inline bool     chipvpn_timer_event_due(uint64_t at)              { return chipvpn_get_tick() >= at; }
 
 #ifdef __cplusplus
 }

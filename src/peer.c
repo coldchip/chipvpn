@@ -234,15 +234,15 @@ uint64_t chipvpn_peer_next_ipc_expiry(chipvpn_peer_t *p)  { return p->last_ipc_r
 uint64_t chipvpn_peer_rekey_at(chipvpn_peer_t *peer) {
 	chipvpn_noise_session_t *curr = &peer->keyring.curr;
 
-	uint64_t renew   = chipvpn_timer_when(curr->initiator, chipvpn_noise_session_next_stale(curr));
-	uint64_t connect = chipvpn_timer_when(chipvpn_peer_has_endpoint(peer), chipvpn_noise_session_next_inactive(curr));
-	uint64_t owe_tx  = chipvpn_timer_when(
+	uint64_t renew   = chipvpn_timer_event_when(curr->initiator, chipvpn_noise_session_next_stale(curr));
+	uint64_t connect = chipvpn_timer_event_when(chipvpn_peer_has_endpoint(peer), chipvpn_noise_session_next_inactive(curr));
+	uint64_t owe_tx  = chipvpn_timer_event_when(
 		peer->ack_state == PEER_ACK_OWE_TX && chipvpn_peer_has_session(peer),
 		chipvpn_peer_next_overdue_tx(peer)
 	);
 
-	uint64_t due = chipvpn_timer_or(renew, chipvpn_timer_or(connect, owe_tx));
-	return chipvpn_timer_and(due, chipvpn_peer_next_retry(peer));
+	uint64_t due = chipvpn_timer_event_or(renew, chipvpn_timer_event_or(connect, owe_tx));
+	return chipvpn_timer_event_and(due, chipvpn_peer_next_retry(peer));
 }
 
 uint64_t chipvpn_peer_keepalive_at(chipvpn_peer_t *peer) {
@@ -250,38 +250,38 @@ uint64_t chipvpn_peer_keepalive_at(chipvpn_peer_t *peer) {
 		return TIMER_NEVER;
 	}
 
-	uint64_t persistent = chipvpn_timer_when(peer->config.keepalive > 0U, chipvpn_peer_next_keepalive(peer));
-	uint64_t owe_rx     = chipvpn_timer_when(peer->ack_state == PEER_ACK_OWE_RX, chipvpn_peer_next_overdue_rx(peer));
+	uint64_t persistent = chipvpn_timer_event_when(peer->config.keepalive > 0U, chipvpn_peer_next_keepalive(peer));
+	uint64_t owe_rx     = chipvpn_timer_event_when(peer->ack_state == PEER_ACK_OWE_RX, chipvpn_peer_next_overdue_rx(peer));
 
-	return chipvpn_timer_or(persistent, owe_rx);
+	return chipvpn_timer_event_or(persistent, owe_rx);
 }
 
 uint64_t chipvpn_peer_confirm_at(chipvpn_peer_t *peer) {
-	return chipvpn_timer_when(
+	return chipvpn_timer_event_when(
 		peer->type == PEER_EPHEMERAL && chipvpn_peer_has_session(peer),
 		chipvpn_peer_next_ipc_confirm(peer)
 	);
 }
 
 uint64_t chipvpn_peer_expire_at(chipvpn_peer_t *peer) {
-	return chipvpn_timer_when(peer->type == PEER_EPHEMERAL, chipvpn_peer_next_ipc_expiry(peer));
+	return chipvpn_timer_event_when(peer->type == PEER_EPHEMERAL, chipvpn_peer_next_ipc_expiry(peer));
 }
 
 uint64_t chipvpn_peer_next_event(chipvpn_peer_t *peer) {
-	return chipvpn_timer_or(
-		chipvpn_timer_or(chipvpn_peer_rekey_at(peer), chipvpn_peer_keepalive_at(peer)),
-		chipvpn_timer_or(
-			chipvpn_timer_or(chipvpn_peer_confirm_at(peer), chipvpn_peer_expire_at(peer)),
+	return chipvpn_timer_event_or(
+		chipvpn_timer_event_or(chipvpn_peer_rekey_at(peer), chipvpn_peer_keepalive_at(peer)),
+		chipvpn_timer_event_or(
+			chipvpn_timer_event_or(chipvpn_peer_confirm_at(peer), chipvpn_peer_expire_at(peer)),
 			chipvpn_noise_keyring_prune_at(&peer->keyring)
 		)
 	);
 }
 
 /* boolean predicates, true once the event's tick has come */
-bool chipvpn_peer_rekey_due(chipvpn_peer_t *p)     { return chipvpn_timer_is_due(chipvpn_peer_rekey_at(p)); }
-bool chipvpn_peer_keepalive_due(chipvpn_peer_t *p) { return chipvpn_timer_is_due(chipvpn_peer_keepalive_at(p)); }
-bool chipvpn_peer_confirm_due(chipvpn_peer_t *p)   { return chipvpn_timer_is_due(chipvpn_peer_confirm_at(p)); }
-bool chipvpn_peer_expire_due(chipvpn_peer_t *p)    { return chipvpn_timer_is_due(chipvpn_peer_expire_at(p)); }
+bool chipvpn_peer_rekey_due(chipvpn_peer_t *p)     { return chipvpn_timer_event_due(chipvpn_peer_rekey_at(p)); }
+bool chipvpn_peer_keepalive_due(chipvpn_peer_t *p) { return chipvpn_timer_event_due(chipvpn_peer_keepalive_at(p)); }
+bool chipvpn_peer_confirm_due(chipvpn_peer_t *p)   { return chipvpn_timer_event_due(chipvpn_peer_confirm_at(p)); }
+bool chipvpn_peer_expire_due(chipvpn_peer_t *p)    { return chipvpn_timer_event_due(chipvpn_peer_expire_at(p)); }
 
 uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
 	/* whenever a session in keyring has expired */
