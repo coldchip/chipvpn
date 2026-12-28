@@ -119,10 +119,6 @@ bool                    chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *k
 bool                    chipvpn_peer_ack_clear(chipvpn_peer_t *peer, int state);
 bool                    chipvpn_peer_ack_arm(chipvpn_peer_t *peer, int state);
 
-uint64_t                chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
-
-void                    chipvpn_peer_free(chipvpn_peer_t *peer);
-
 /* peer state predicates */
 bool                    chipvpn_peer_has_endpoint(chipvpn_peer_t *p);
 bool                    chipvpn_peer_has_session(chipvpn_peer_t *p);
@@ -147,6 +143,10 @@ bool                    chipvpn_peer_rekey_due(chipvpn_peer_t *p);
 bool                    chipvpn_peer_keepalive_due(chipvpn_peer_t *p);
 bool                    chipvpn_peer_confirm_due(chipvpn_peer_t *p);
 bool                    chipvpn_peer_expire_due(chipvpn_peer_t *p);
+
+uint64_t                chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
+
+void                    chipvpn_peer_free(chipvpn_peer_t *peer);
 
 #ifdef __cplusplus
 }
