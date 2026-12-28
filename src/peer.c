@@ -219,7 +219,7 @@ bool chipvpn_peer_ack_arm(chipvpn_peer_t *peer, int state) {
 }
 
 /* peer state predicates */
-bool chipvpn_peer_has_endpoint(chipvpn_peer_t *p) { return p->config.endpoint.port > 0U; }
+bool chipvpn_peer_has_endpoint(chipvpn_peer_t *p) { return p->config.endpoint.type != CHIPVPN_ADDRESS_NONE && p->config.endpoint.port > 0U; }
 bool chipvpn_peer_has_session(chipvpn_peer_t *p)  { return chipvpn_noise_session_active(&p->keyring.curr); }
 
 /* deadlines: the tick each timer runs out at, armed or not */
