@@ -193,8 +193,8 @@ static void test_config_command_device_peer_and_remove(void) {
 	/* both allowed ips route to the peer once the config is loaded */
 	chipvpn_address_t v4 = {0}, v6 = {0};
 	TEST_ASSERT(chipvpn_address_set_ip(&v4, "10.8.0.2") && chipvpn_address_set_ip(&v6, "fd00::2"));
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v4) == peer);
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &v6) == peer);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_allowip(&n.vpn.device, &v4) == peer);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_allowip(&n.vpn.device, &v6) == peer);
 
 	/* remove:<pubkey> removes and frees the peer, and takes its allowed ips with it */
 	snprintf(cfg, sizeof(cfg), "remove:%s\n", peer_pub_b64);
@@ -772,7 +772,7 @@ static void test_config_lines_take_effect_as_they_arrive(void) {
 	chipvpn_config_command(&n.vpn, "section:peer\n");
 	chipvpn_config_command(&n.vpn, "allow:10.9.0.0/16\n");
 	chipvpn_peer_t *peer = (chipvpn_peer_t *)chipvpn_list_begin(&n.vpn.device.peers);
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &inside) == peer);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_allowip(&n.vpn.device, &inside) == peer);
 
 	snprintf(line, sizeof(line), "public:%s\n", pub_b64);
 	chipvpn_config_command(&n.vpn, line);
@@ -787,7 +787,7 @@ static void test_config_lines_take_effect_as_they_arrive(void) {
 	snprintf(line, sizeof(line), "remove:%s\n", pub_b64);
 	chipvpn_config_command(&n.vpn, line);
 	TEST_ASSERT(chipvpn_list_empty(&n.vpn.device.peers));
-	TEST_ASSERT(chipvpn_device_lookup_peer_by_address(&n.vpn.device, &inside) == NULL);
+	TEST_ASSERT(chipvpn_device_lookup_peer_by_allowip(&n.vpn.device, &inside) == NULL);
 
 	/* peer lines that arrive once the last peer is gone have no peer to go to and change nothing */
 	static chipvpn_t before;

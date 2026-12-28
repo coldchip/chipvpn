@@ -262,7 +262,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	}
 
 	/* if the packet source address is part of peer's allowedip (authentication) */
-	if(chipvpn_device_lookup_peer_by_address(&vpn->device, &src) != peer) {
+	if(chipvpn_device_lookup_peer_by_allowip(&vpn->device, &src) != peer) {
 		return;
 	}
 
@@ -315,7 +315,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		}
 
 		/* lookup peer by the packet destination address (authentication) */
-		chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_address(&vpn->device, &dst);
+		chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_allowip(&vpn->device, &dst);
 		if(!peer || !chipvpn_noise_session_active(&peer->keyring.curr)) {
 			continue;
 		}

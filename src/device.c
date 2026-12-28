@@ -201,7 +201,7 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_pubkey(chipvpn_device_t *device, c
 	return NULL;
 }
 
-chipvpn_peer_t *chipvpn_device_lookup_peer_by_address(chipvpn_device_t *device, chipvpn_address_t *address) {
+chipvpn_peer_t *chipvpn_device_lookup_peer_by_allowip(chipvpn_device_t *device, chipvpn_address_t *address) {
 	return chipvpn_trie_lookup(&device->peers_allow, address);
 }
 
