@@ -358,24 +358,24 @@ int chipvpn_noise_consume_reply(chipvpn_device_t *device, chipvpn_peer_t **peer_
 }
 
 /* session functions */
-uint64_t chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session) {
+uint64_t chipvpn_noise_session_next_stale(chipvpn_noise_session_t *session) {
 	return session->last_created + CHIPVPN_REKEY_AFTER_TIME;
 }
 
-uint64_t chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session) {
+uint64_t chipvpn_noise_session_next_inactive(chipvpn_noise_session_t *session) {
 	return session->last_created + CHIPVPN_REJECT_AFTER_TIME;
 }
 
-uint64_t chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session) {
+uint64_t chipvpn_noise_session_expire_at(chipvpn_noise_session_t *session) {
 	return chipvpn_timer_when(session->last_created != 0ULL, chipvpn_noise_session_next_inactive(session));
 }
 
-bool chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session) {
+bool chipvpn_noise_session_fresh(chipvpn_noise_session_t *session) {
 	uint64_t now = chipvpn_get_tick();
 	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_stale(session));
 }
 
-bool chipvpn_noise_session_active(const chipvpn_noise_session_t *session) {
+bool chipvpn_noise_session_active(chipvpn_noise_session_t *session) {
 	uint64_t now = chipvpn_get_tick();
 	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_inactive(session));
 }
@@ -437,13 +437,13 @@ void chipvpn_noise_keyring_prune(chipvpn_noise_keyring_t *keyring) {
 	}
 }
 
-uint64_t chipvpn_noise_keyring_prune_at(const chipvpn_noise_keyring_t *keyring) {
+uint64_t chipvpn_noise_keyring_prune_at(chipvpn_noise_keyring_t *keyring) {
 	return chipvpn_timer_or(
 		chipvpn_noise_session_expire_at(&keyring->prev),
 		chipvpn_timer_or(chipvpn_noise_session_expire_at(&keyring->curr), chipvpn_noise_session_expire_at(&keyring->next))
 	);
 }
 
-bool chipvpn_noise_keyring_prune_due(const chipvpn_noise_keyring_t *keyring) { 
+bool chipvpn_noise_keyring_prune_due(chipvpn_noise_keyring_t *keyring) { 
 	return chipvpn_timer_is_due(chipvpn_noise_keyring_prune_at(keyring)); 
 }

@@ -90,19 +90,19 @@ int                       chipvpn_noise_produce_reply(chipvpn_device_t *device, 
 int                       chipvpn_noise_consume_reply(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_auth_reply_t *packet);
 
 /* session functions */
-uint64_t                  chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session);
-uint64_t                  chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session);
-uint64_t                  chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session);
-bool                      chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session);
-bool                      chipvpn_noise_session_active(const chipvpn_noise_session_t *session);
+uint64_t                  chipvpn_noise_session_next_stale(chipvpn_noise_session_t *session);
+uint64_t                  chipvpn_noise_session_next_inactive(chipvpn_noise_session_t *session);
+uint64_t                  chipvpn_noise_session_expire_at(chipvpn_noise_session_t *session);
+bool                      chipvpn_noise_session_fresh(chipvpn_noise_session_t *session);
+bool                      chipvpn_noise_session_active(chipvpn_noise_session_t *session);
 
 /* keyring functions */
 void                      chipvpn_noise_keyring_derive(chipvpn_noise_keyring_t *keyring, chipvpn_noise_handshake_t *handshake, bool initiator);
 chipvpn_noise_session_t  *chipvpn_noise_keyring_lookup(chipvpn_noise_keyring_t *keyring, uint32_t index);
 bool                      chipvpn_noise_keyring_promote(chipvpn_noise_keyring_t *keyring);
 void                      chipvpn_noise_keyring_prune(chipvpn_noise_keyring_t *keyring);
-uint64_t                  chipvpn_noise_keyring_prune_at(const chipvpn_noise_keyring_t *keyring);
-bool                      chipvpn_noise_keyring_prune_due(const chipvpn_noise_keyring_t *keyring);
+uint64_t                  chipvpn_noise_keyring_prune_at(chipvpn_noise_keyring_t *keyring);
+bool                      chipvpn_noise_keyring_prune_due(chipvpn_noise_keyring_t *keyring);
 
 #ifdef __cplusplus
 }
