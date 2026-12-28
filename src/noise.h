@@ -14,6 +14,7 @@ extern "C"
 #include "chacha20.h"
 #include "bitmap.h"
 #include "packet.h"
+#include "util.h"
 
 typedef struct chipvpn_device chipvpn_device_t;
 typedef struct chipvpn_peer   chipvpn_peer_t;
@@ -101,12 +102,14 @@ static inline uint64_t chipvpn_noise_session_next_inactive(const chipvpn_noise_s
 	return session->last_created + CHIPVPN_REJECT_AFTER_TIME;
 }
 
-static inline uint64_t chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session) {
-	return GTEQ(chipvpn_get_tick(), session->last_created) && LT(chipvpn_get_tick(), chipvpn_noise_session_next_stale(session));
+static inline bool chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session) {
+	uint64_t now = chipvpn_get_tick();
+	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_stale(session));
 }
 
-static inline uint64_t chipvpn_noise_session_active(const chipvpn_noise_session_t *session) {
-	return GTEQ(chipvpn_get_tick(), session->last_created) && LT(chipvpn_get_tick(), chipvpn_noise_session_next_inactive(session));
+static inline bool chipvpn_noise_session_active(const chipvpn_noise_session_t *session) {
+	uint64_t now = chipvpn_get_tick();
+	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_inactive(session));
 }
 
 #ifdef __cplusplus
