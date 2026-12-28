@@ -364,7 +364,7 @@ void chipvpn_device_service(chipvpn_device_t *device, chipvpn_udp_t *udp, chipvp
 	 * left are still due and go first on the next call, after the main loop has sent what is queued. the ipc buffer
 	 * isn't waited for like that, an ipc server that stops reading would hold up every peer's timers.
 	 */
-	chipvpn_peer_t *peer;
+	chipvpn_peer_t *peer = NULL;
 	while(chipvpn_queue_push_acquire(&udp->tx_queue) && (peer = chipvpn_timer_due(&device->peers_timer, now))) {
 		if(chipvpn_peer_expire_due(peer)) {
 			chipvpn_device_remove_peer(device, peer);
