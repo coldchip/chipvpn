@@ -96,6 +96,8 @@ void                      chipvpn_noise_expire_session(chipvpn_noise_keyring_t *
 /* session timer logic */
 uint64_t                  chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session);
 uint64_t                  chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session);
+uint64_t                  chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session);
+uint64_t                  chipvpn_noise_keyring_expire_at(const chipvpn_noise_keyring_t *keyring);
 bool                      chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session);
 bool                      chipvpn_noise_session_active(const chipvpn_noise_session_t *session);
 

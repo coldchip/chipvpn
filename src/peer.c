@@ -267,25 +267,12 @@ uint64_t chipvpn_peer_expire_at(const chipvpn_peer_t *peer) {
 	return chipvpn_timer_when(peer->type == PEER_EPHEMERAL, chipvpn_peer_next_ipc_expiry(peer));
 }
 
-uint64_t chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session) {
-	return chipvpn_timer_when(session->last_created != 0ULL, chipvpn_noise_session_next_inactive(session));
-}
-
-uint64_t chipvpn_peer_keyring_expire_at(const chipvpn_peer_t *peer) {
-	const chipvpn_noise_keyring_t *keyring = &peer->keyring;
-
-	return chipvpn_timer_or(
-		chipvpn_noise_session_expire_at(&keyring->prev),
-		chipvpn_timer_or(chipvpn_noise_session_expire_at(&keyring->curr), chipvpn_noise_session_expire_at(&keyring->next))
-	);
-}
-
 uint64_t chipvpn_peer_next_event(const chipvpn_peer_t *peer) {
 	return chipvpn_timer_or(
 		chipvpn_timer_or(chipvpn_peer_rekey_at(peer), chipvpn_peer_keepalive_at(peer)),
 		chipvpn_timer_or(
 			chipvpn_timer_or(chipvpn_peer_confirm_at(peer), chipvpn_peer_expire_at(peer)),
-			chipvpn_peer_keyring_expire_at(peer)
+			chipvpn_noise_keyring_expire_at(&peer->keyring)
 		)
 	);
 }

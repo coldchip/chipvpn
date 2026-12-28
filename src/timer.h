@@ -9,6 +9,7 @@ extern "C"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "util.h"
 
 /*
  * intrusive binary min-heap of timers: nodes are embedded in the objects they time, and the heap is an array of
@@ -35,17 +36,17 @@ typedef struct {
 	size_t capacity;
 } chipvpn_timer_t;
 
-bool             chipvpn_timer_insert(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at, void *value);
-void             chipvpn_timer_update(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at);
-void             chipvpn_timer_remove(chipvpn_timer_t *timer, chipvpn_timer_node_t *node);
-void            *chipvpn_timer_due(chipvpn_timer_t *timer, uint64_t now);
-uint64_t         chipvpn_timer_next(chipvpn_timer_t *timer);
+bool                   chipvpn_timer_insert(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at, void *value);
+void                   chipvpn_timer_update(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at);
+void                   chipvpn_timer_remove(chipvpn_timer_t *timer, chipvpn_timer_node_t *node);
+void                  *chipvpn_timer_due(chipvpn_timer_t *timer, uint64_t now);
+uint64_t               chipvpn_timer_next(chipvpn_timer_t *timer);
 
-/* event time combinators (TIMER_NEVER = disarmed) */
-uint64_t         chipvpn_timer_when(bool armed, uint64_t at);
-uint64_t         chipvpn_timer_or(uint64_t a, uint64_t b);
-uint64_t         chipvpn_timer_and(uint64_t a, uint64_t b);
-bool             chipvpn_timer_is_due(uint64_t at);
+/* event time combinators */
+static inline uint64_t chipvpn_timer_when(bool armed, uint64_t at) { return armed ? at : TIMER_NEVER; }
+static inline uint64_t chipvpn_timer_or(uint64_t a, uint64_t b)    { return a < b ? a : b; }
+static inline uint64_t chipvpn_timer_and(uint64_t a, uint64_t b)   { return a > b ? a : b; }
+static inline bool     chipvpn_timer_is_due(uint64_t at)           { return chipvpn_get_tick() >= at; }
 
 #ifdef __cplusplus
 }

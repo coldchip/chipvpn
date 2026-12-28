@@ -1,6 +1,5 @@
 #include <stdlib.h>
 #include "timer.h"
-#include "util.h"
 
 #define CHIPVPN_TIMER_MIN_CAPACITY 16U
 
@@ -119,21 +118,4 @@ void *chipvpn_timer_due(chipvpn_timer_t *timer, uint64_t now) {
 /* the tick of the earliest timer, UINT64_MAX when the heap is empty */
 uint64_t chipvpn_timer_next(chipvpn_timer_t *timer) {
 	return timer->size > 0 ? timer->nodes[0]->at : UINT64_MAX;
-}
-
-/* event time combinators (TIMER_NEVER = disarmed) */
-uint64_t chipvpn_timer_when(bool armed, uint64_t at) { 
-	return armed ? at : TIMER_NEVER; 
-}
-
-uint64_t chipvpn_timer_or(uint64_t a, uint64_t b) { 
-	return a < b ? a : b; 
-}
-
-uint64_t chipvpn_timer_and(uint64_t a, uint64_t b) { 
-	return a > b ? a : b; 
-}
-
-bool chipvpn_timer_is_due(uint64_t at) { 
-	return chipvpn_get_tick() >= at; 
 }

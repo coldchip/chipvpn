@@ -421,6 +421,17 @@ uint64_t chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *sess
 	return session->last_created + CHIPVPN_REJECT_AFTER_TIME;
 }
 
+uint64_t chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session) {
+	return chipvpn_timer_when(session->last_created != 0ULL, chipvpn_noise_session_next_inactive(session));
+}
+
+uint64_t chipvpn_noise_keyring_expire_at(const chipvpn_noise_keyring_t *keyring) {
+	return chipvpn_timer_or(
+		chipvpn_noise_session_expire_at(&keyring->prev),
+		chipvpn_timer_or(chipvpn_noise_session_expire_at(&keyring->curr), chipvpn_noise_session_expire_at(&keyring->next))
+	);
+}
+
 bool chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session) {
 	uint64_t now = chipvpn_get_tick();
 	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_stale(session));

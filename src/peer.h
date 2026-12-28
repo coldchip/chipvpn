@@ -140,8 +140,6 @@ uint64_t                chipvpn_peer_rekey_at(const chipvpn_peer_t *peer);
 uint64_t                chipvpn_peer_keepalive_at(const chipvpn_peer_t *peer);
 uint64_t                chipvpn_peer_confirm_at(const chipvpn_peer_t *peer);
 uint64_t                chipvpn_peer_expire_at(const chipvpn_peer_t *peer);
-uint64_t                chipvpn_noise_session_expire_at(const chipvpn_noise_session_t *session);
-uint64_t                chipvpn_peer_keyring_expire_at(const chipvpn_peer_t *peer);
 uint64_t                chipvpn_peer_next_event(const chipvpn_peer_t *peer);
 
 /* boolean predicates, true once the event's tick has come */
