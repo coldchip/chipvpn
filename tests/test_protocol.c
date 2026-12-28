@@ -112,7 +112,7 @@ static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, 
 static void assert_timers_on_time(userspace_node_t *n) {
 	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n->vpn.device.peers); p != chipvpn_list_end(&n->vpn.device.peers); p = chipvpn_list_next(p)) {
 		chipvpn_peer_t *peer = (chipvpn_peer_t *)p;
-		TEST_ASSERT(LTEQ(peer->node_timer.at, PEER_NEXT_EVENT(peer)));
+		TEST_ASSERT(LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
 	}
 }
 
@@ -256,12 +256,12 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 	TEST_ASSERT(shuttle_udp(&server, &client, &s_addr) == 1);
 
 	chipvpn_service(&client.vpn);
-	TEST_ASSERT(SESSION_ACTIVE(&p_on_c->keyring.curr));
+	TEST_ASSERT(chipvpn_noise_session_active(&p_on_c->keyring.curr));
 	/* confirming keepalive queued by client */
 	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
 
 	chipvpn_service(&server.vpn);
-	TEST_ASSERT(SESSION_ACTIVE(&p_on_s->keyring.curr));
+	TEST_ASSERT(chipvpn_noise_session_active(&p_on_s->keyring.curr));
 	TEST_ASSERT(!p_on_c->cookie.has_mac1);
 	TEST_ASSERT(p_on_s->cookie.has_mac1);
 	assert_timers_on_time(&client);
@@ -624,7 +624,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	TEST_ASSERT(shuttle_udp(&server, &client, &s_addr) == 1);
 
 	chipvpn_service(&client.vpn);
-	TEST_ASSERT(SESSION_ACTIVE(&p_on_c->keyring.curr));
+	TEST_ASSERT(chipvpn_noise_session_active(&p_on_c->keyring.curr));
 
 	/* one OK per command line, 7 lines were sent */
 	ipc_pump(&server.vpn.ipc);
@@ -642,7 +642,7 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 	/* the client's confirming keepalive makes the session current on the server */
 	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
 	chipvpn_service(&server.vpn);
-	TEST_ASSERT(SESSION_ACTIVE(&ephemeral->keyring.curr));
+	TEST_ASSERT(chipvpn_noise_session_active(&ephemeral->keyring.curr));
 
 	/* the daemon asks the ipc server to confirm the peer in use */
 	chipvpn_service(&server.vpn);
