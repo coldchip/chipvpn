@@ -6,6 +6,7 @@
 #include "blake2s.h"
 #include "chacha20poly1305.h"
 #include "peer.h"
+#include "timer.h"
 
 void chipvpn_noise_concat(uint8_t *hash, const uint8_t *src, size_t size) {
 	blake2s_ctx ctx;
