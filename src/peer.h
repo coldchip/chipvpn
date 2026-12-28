@@ -124,11 +124,10 @@ void                    chipvpn_peer_free(chipvpn_peer_t *peer);
 #define CHIPVPN_IPC_INTERVAL         30000ULL
 #define CHIPVPN_EPHEMERAL_EXPIRY     100000ULL
 
-/* event times: the tick something happens at, TIMER_NOW when it is due already, TIMER_NEVER when it isn't armed */
+/* event times: the tick something happens at, TIMER_NEVER when it isn't armed */
 #define TIMER_NEVER UINT64_MAX
-#define TIMER_NOW   0ULL
 
-/* condition checkers */
+/* event time combinators */
 static inline uint64_t chipvpn_timer_when(bool armed, uint64_t at) {
 	/* the tick when armed: is_due(when(c, a)) if and only if c && is_due(a) */
 	return armed ? at : TIMER_NEVER;
@@ -149,7 +148,6 @@ static inline bool chipvpn_timer_is_due(uint64_t at) {
 	return chipvpn_get_tick() >= at;
 }
 
-/* peer timer predicates */
 /* what the peer has */
 static inline bool chipvpn_peer_has_endpoint(const chipvpn_peer_t *peer) {
 	return peer->config.endpoint.port > 0U;
@@ -185,7 +183,7 @@ static inline uint64_t chipvpn_peer_next_ipc_expiry(const chipvpn_peer_t *peer) 
 }
 
 /* a handshake: renew this side's session once it is stale, start one when there is none and the peer has an endpoint,
- * or when data went unanswered(owe_tx); never sooner than REKEY_TIMEOUT after the last initiation */
+ * or when data went unanswered (owe_tx); never sooner than REKEY_TIMEOUT after the last initiation */
 static inline uint64_t chipvpn_peer_rekey_at(const chipvpn_peer_t *peer) {
 	const chipvpn_noise_session_t *curr = &peer->keyring.curr;
 
@@ -207,10 +205,7 @@ static inline uint64_t chipvpn_peer_keepalive_at(const chipvpn_peer_t *peer) {
 	}
 
 	uint64_t persistent = chipvpn_timer_when(peer->config.keepalive > 0U, chipvpn_peer_next_keepalive(peer));
-	uint64_t owe_rx     = chipvpn_timer_when(
-		peer->ack_state == PEER_ACK_OWE_RX, 
-		chipvpn_peer_next_overdue_rx(peer)
-	);
+	uint64_t owe_rx     = chipvpn_timer_when(peer->ack_state == PEER_ACK_OWE_RX, chipvpn_peer_next_overdue_rx(peer));
 
 	return chipvpn_timer_or(persistent, owe_rx);
 }
@@ -269,7 +264,6 @@ static inline bool chipvpn_peer_confirm_due(const chipvpn_peer_t *peer) {
 static inline bool chipvpn_peer_expire_due(const chipvpn_peer_t *peer) {
 	return chipvpn_timer_is_due(chipvpn_peer_expire_at(peer));
 }
-
 
 #ifdef __cplusplus
 }
