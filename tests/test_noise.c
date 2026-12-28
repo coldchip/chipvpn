@@ -390,7 +390,7 @@ static void test_overload_detector_and_session_timers(void) {
 
 	mock_tick += (CHIPVPN_REJECT_AFTER_TIME - CHIPVPN_REKEY_AFTER_TIME);
 	TEST_ASSERT(!chipvpn_noise_session_active(&peer->keyring.curr));
-	chipvpn_noise_keyring_expire(&peer->keyring);
+	chipvpn_noise_keyring_prune(&peer->keyring);
 	TEST_ASSERT(peer->keyring.curr.last_created == 0ULL);
 
 	chipvpn_peer_free(peer);
@@ -431,7 +431,7 @@ static void test_session_rotation_prev_current_next(void) {
 	mock_tick += 120000ULL;
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 101U) == NULL);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_session(&fx.s_dev, &found, 202U) == fx.p_on_s);
-	chipvpn_noise_keyring_expire(&fx.p_on_s->keyring);
+	chipvpn_noise_keyring_prune(&fx.p_on_s->keyring);
 	TEST_ASSERT(fx.p_on_s->keyring.prev.last_created == 0ULL);
 	TEST_ASSERT(fx.p_on_s->keyring.curr.inbound.id == 202U);
 
