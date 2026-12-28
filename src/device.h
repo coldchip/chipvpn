@@ -64,6 +64,7 @@ typedef struct chipvpn_device {
 	chipvpn_trie_t      peers_allow;
 	chipvpn_hashtable_t peers_pubkey;
 	chipvpn_hashtable_t peers_index;
+	
 	/* peers by the tick of their next event, see chipvpn_peer_next_event() */
 	chipvpn_timer_t     peers_timer;
 
