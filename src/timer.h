@@ -18,6 +18,9 @@ extern "C"
  * freed once the heap is empty again. a zeroed node is in no heap.
  */
 
+/* event times: the tick something happens at, TIMER_NEVER when it isn't armed */
+#define TIMER_NEVER UINT64_MAX
+
 typedef struct {
 	void *value;
 	/* the tick the timer is due at */
@@ -32,11 +35,17 @@ typedef struct {
 	size_t capacity;
 } chipvpn_timer_t;
 
-bool     chipvpn_timer_insert(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at, void *value);
-void     chipvpn_timer_update(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at);
-void     chipvpn_timer_remove(chipvpn_timer_t *timer, chipvpn_timer_node_t *node);
-void    *chipvpn_timer_due(chipvpn_timer_t *timer, uint64_t now);
-uint64_t chipvpn_timer_next(chipvpn_timer_t *timer);
+bool             chipvpn_timer_insert(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at, void *value);
+void             chipvpn_timer_update(chipvpn_timer_t *timer, chipvpn_timer_node_t *node, uint64_t at);
+void             chipvpn_timer_remove(chipvpn_timer_t *timer, chipvpn_timer_node_t *node);
+void            *chipvpn_timer_due(chipvpn_timer_t *timer, uint64_t now);
+uint64_t         chipvpn_timer_next(chipvpn_timer_t *timer);
+
+/* event time combinators (TIMER_NEVER = disarmed) */
+uint64_t         chipvpn_timer_when(bool armed, uint64_t at);
+uint64_t         chipvpn_timer_or(uint64_t a, uint64_t b);
+uint64_t         chipvpn_timer_and(uint64_t a, uint64_t b);
+bool             chipvpn_timer_is_due(uint64_t at);
 
 #ifdef __cplusplus
 }

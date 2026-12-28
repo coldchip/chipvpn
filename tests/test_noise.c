@@ -381,15 +381,15 @@ static void test_overload_detector_and_session_timers(void) {
 
 	chipvpn_peer_t *peer = chipvpn_peer_create();
 	peer->keyring.curr.last_created = mock_tick;
-	TEST_ASSERT(SESSION_FRESH(&peer->keyring.curr));
-	TEST_ASSERT(SESSION_ACTIVE(&peer->keyring.curr));
+	TEST_ASSERT(chipvpn_noise_session_fresh(&peer->keyring.curr));
+	TEST_ASSERT(chipvpn_noise_session_active(&peer->keyring.curr));
 
 	mock_tick += CHIPVPN_REKEY_AFTER_TIME;
-	TEST_ASSERT(!SESSION_FRESH(&peer->keyring.curr));
-	TEST_ASSERT(SESSION_ACTIVE(&peer->keyring.curr));
+	TEST_ASSERT(!chipvpn_noise_session_fresh(&peer->keyring.curr));
+	TEST_ASSERT(chipvpn_noise_session_active(&peer->keyring.curr));
 
 	mock_tick += (CHIPVPN_REJECT_AFTER_TIME - CHIPVPN_REKEY_AFTER_TIME);
-	TEST_ASSERT(!SESSION_ACTIVE(&peer->keyring.curr));
+	TEST_ASSERT(!chipvpn_noise_session_active(&peer->keyring.curr));
 	chipvpn_noise_expire_session(&peer->keyring);
 	TEST_ASSERT(peer->keyring.curr.last_created == 0ULL);
 
@@ -507,36 +507,36 @@ static void test_peer_ack_keepalive_rekey_and_ephemeral_expiry(void) {
 	chipvpn_peer_t *ephem = chipvpn_peer_create();
 	ephem->type        = PEER_EPHEMERAL;
 	ephem->last_ipc_rx = mock_tick;
-	TEST_ASSERT(!PEER_EXPIRE(ephem));
+	TEST_ASSERT(!chipvpn_peer_expire_due(ephem));
 
 	/* ephemeral peer expires CHIPVPN_EPHEMERAL_EXPIRY (180s) after its last confirmation */
 	mock_tick += CHIPVPN_EPHEMERAL_EXPIRY;
-	TEST_ASSERT(PEER_EXPIRE(ephem));
+	TEST_ASSERT(chipvpn_peer_expire_due(ephem));
 	chipvpn_peer_free(ephem);
 
 	/* permanent initiator peer rekey & keepalive predicates */
 	chipvpn_peer_t *perm = chipvpn_peer_create();
 	TEST_ASSERT(chipvpn_peer_set_endpoint(perm, "203.0.113.5", 51820));
-	TEST_ASSERT(PEER_INITIATOR(perm));
-	TEST_ASSERT(PEER_REKEY(perm));
+	TEST_ASSERT(chipvpn_peer_has_endpoint(perm));
+	TEST_ASSERT(chipvpn_peer_rekey_due(perm));
 
 	perm->keyring.curr.last_created = mock_tick;
 	perm->last_transmission         = mock_tick;
 	perm->last_initiation           = mock_tick;
-	TEST_ASSERT(!PEER_REKEY(perm));
-	TEST_ASSERT(!PEER_KEEPALIVE(perm));
+	TEST_ASSERT(!chipvpn_peer_rekey_due(perm));
+	TEST_ASSERT(!chipvpn_peer_keepalive_due(perm));
 
 	/* arming PEER_ACK_OWE_RX triggers keepalive after KEEPALIVE_TIMEOUT (10s) */
 	TEST_ASSERT(chipvpn_peer_ack_arm(perm, PEER_ACK_OWE_RX));
 	mock_tick += CHIPVPN_KEEPALIVE_TIMEOUT;
-	TEST_ASSERT(PEER_KEEPALIVE(perm));
+	TEST_ASSERT(chipvpn_peer_keepalive_due(perm));
 	TEST_ASSERT(chipvpn_peer_ack_clear(perm, PEER_ACK_OWE_RX));
-	TEST_ASSERT(!PEER_KEEPALIVE(perm));
+	TEST_ASSERT(!chipvpn_peer_keepalive_due(perm));
 
 	/* arming PEER_ACK_OWE_TX triggers rekey after KEEPALIVE_TIMEOUT + REKEY_TIMEOUT (15s) */
 	TEST_ASSERT(chipvpn_peer_ack_arm(perm, PEER_ACK_OWE_TX));
 	mock_tick += CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT;
-	TEST_ASSERT(PEER_REKEY(perm));
+	TEST_ASSERT(chipvpn_peer_rekey_due(perm));
 	TEST_ASSERT(chipvpn_peer_ack_clear(perm, PEER_ACK_OWE_TX));
 	TEST_ASSERT(perm->ack_state == PEER_ACK_IDLE);
 
@@ -658,11 +658,11 @@ static void test_peer_timers_retry_a_failed_send_later(void) {
 	peer->keyring.curr.last_created = mock_tick;
 	peer->last_ipc_tx               = mock_tick - CHIPVPN_IPC_INTERVAL;
 	chipvpn_device_wake_peer(&fx.device, peer);
-	TEST_ASSERT(PEER_CONFIRM(peer));
+	TEST_ASSERT(chipvpn_peer_confirm_due(peer));
 
 	/* it is still due after the call, so it is tried again later rather than in the same call over and over */
 	chipvpn_device_service(&fx.device, &fx.udp, &fx.ipc);
-	TEST_ASSERT(PEER_CONFIRM(peer));
+	TEST_ASSERT(chipvpn_peer_confirm_due(peer));
 	TEST_ASSERT(peer->node_timer.at == mock_tick + CHIPVPN_SERVICE_RETRY);
 
 	timers_cleanup(&fx);

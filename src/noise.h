@@ -14,6 +14,11 @@ extern "C"
 #include "chacha20.h"
 #include "bitmap.h"
 #include "packet.h"
+#include "util.h"
+
+/* session timers (wireguard compliant) */
+#define CHIPVPN_REKEY_AFTER_TIME     120000ULL
+#define CHIPVPN_REJECT_AFTER_TIME    180000ULL
 
 typedef struct chipvpn_device chipvpn_device_t;
 typedef struct chipvpn_peer   chipvpn_peer_t;
@@ -88,26 +93,11 @@ chipvpn_noise_session_t  *chipvpn_noise_lookup_session(chipvpn_noise_keyring_t *
 bool                      chipvpn_noise_promote_session(chipvpn_noise_keyring_t *ring);
 void                      chipvpn_noise_expire_session(chipvpn_noise_keyring_t *ring);
 
-/* session timers (wireguard compliant) */
-#define CHIPVPN_REKEY_AFTER_TIME     120000ULL
-#define CHIPVPN_REJECT_AFTER_TIME    180000ULL
-
 /* session timer logic */
-static inline uint64_t chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session) {
-	return session->last_created + CHIPVPN_REKEY_AFTER_TIME;
-}
-
-static inline uint64_t chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session) {
-	return session->last_created + CHIPVPN_REJECT_AFTER_TIME;
-}
-
-static inline uint64_t chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session) {
-	return GTEQ(chipvpn_get_tick(), session->last_created) && LT(chipvpn_get_tick(), chipvpn_noise_session_next_stale(session));
-}
-
-static inline uint64_t chipvpn_noise_session_active(const chipvpn_noise_session_t *session) {
-	return GTEQ(chipvpn_get_tick(), session->last_created) && LT(chipvpn_get_tick(), chipvpn_noise_session_next_inactive(session));
-}
+uint64_t                  chipvpn_noise_session_next_stale(const chipvpn_noise_session_t *session);
+uint64_t                  chipvpn_noise_session_next_inactive(const chipvpn_noise_session_t *session);
+bool                      chipvpn_noise_session_fresh(const chipvpn_noise_session_t *session);
+bool                      chipvpn_noise_session_active(const chipvpn_noise_session_t *session);
 
 #ifdef __cplusplus
 }
