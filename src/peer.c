@@ -283,7 +283,6 @@ bool chipvpn_peer_keepalive_due(chipvpn_peer_t *p) { return chipvpn_timer_is_due
 bool chipvpn_peer_confirm_due(chipvpn_peer_t *p)   { return chipvpn_timer_is_due(chipvpn_peer_confirm_at(p)); }
 bool chipvpn_peer_expire_due(chipvpn_peer_t *p)    { return chipvpn_timer_is_due(chipvpn_peer_expire_at(p)); }
 
-
 uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc) {
 	/* whenever a session in keyring has expired */
 	if(chipvpn_noise_keyring_prune_due(&peer->keyring)) {
