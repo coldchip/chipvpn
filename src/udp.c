@@ -194,16 +194,18 @@ void chipvpn_udp_preselect(chipvpn_udp_t *udp, fd_set *rdset, fd_set *wdset, int
 }
 
 void chipvpn_udp_postselect(chipvpn_udp_t *udp, fd_set *rdset, fd_set *wdset) {
+	chipvpn_queue_entry_t *entry;
+
+	/* every datagram that fits, so a backlog shows in the queues rather than waiting in the socket */
 	if(FD_ISSET(udp->fd, rdset)) {
-		chipvpn_queue_entry_t *entry = chipvpn_queue_push_acquire(&udp->rx_queue);
-		if(entry && chipvpn_udp_raw_read(udp, entry)) {
+		while((entry = chipvpn_queue_push_acquire(&udp->rx_queue)) && chipvpn_udp_raw_read(udp, entry)) {
 			chipvpn_queue_push_commit(&udp->rx_queue);
 		}
 	}
 
+	/* and every datagram queued, until the socket is full */
 	if(FD_ISSET(udp->fd, wdset)) {
-		chipvpn_queue_entry_t *entry = chipvpn_queue_pop_acquire(&udp->tx_queue);
-		if(entry && chipvpn_udp_raw_write(udp, entry)) {
+		while((entry = chipvpn_queue_pop_acquire(&udp->tx_queue)) && chipvpn_udp_raw_write(udp, entry)) {
 			chipvpn_queue_pop_commit(&udp->tx_queue);
 		}
 	}
