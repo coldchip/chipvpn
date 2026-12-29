@@ -25,6 +25,7 @@ extern "C"
 #include "trie.h"
 #include "hashtable.h"
 #include "timer.h"
+#include "handshake.h"
 
 #ifdef __linux__
 #define IFF_TUN 0x0001
@@ -76,6 +77,9 @@ typedef struct chipvpn_device {
 	chipvpn_queue_t rx_queue;
 
 	chipvpn_ratelimit_t ratelimit;
+
+	/* incoming handshakes waiting their turn, and whether the device is under load */
+	chipvpn_handshake_queue_t handshake_queue;
 
 	uint64_t last_dashboard;
 

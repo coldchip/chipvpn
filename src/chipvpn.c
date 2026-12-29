@@ -44,7 +44,8 @@ uint64_t chipvpn_timeout(chipvpn_t *vpn, uint64_t max) {
 	uint64_t now  = chipvpn_update_tick();
 	uint64_t next = chipvpn_timer_next(&vpn->device.peers_timer);
 
-	if(LTEQ(next, now)) {
+	/* a peer is due or a handshake waits, the udp tx queue must have room or select() waits for it */
+	if(LTEQ(next, now) || chipvpn_handshake_queue_front(&vpn->device.handshake_queue)) {
 		return chipvpn_queue_push_acquire(&vpn->udp.tx_queue) ? 0ULL : max;
 	}
 
@@ -95,9 +96,9 @@ static void chipvpn_service_ipc(chipvpn_t *vpn) {
 	}
 }
 
-/* validate mac1/mac2 + ratelimit, sending a cookie reply if overloaded */
-static bool chipvpn_validate_handshake(chipvpn_t *vpn, const void *packet, size_t size, uint32_t sender_index, const uint8_t *mac1, chipvpn_address_t *address) {
-	int status = chipvpn_cookie_validate_packet(&vpn->device, packet, size, address);
+/* validate mac1, and mac2 + ratelimit when under load, sending a cookie reply when one is needed */
+static bool chipvpn_validate_handshake(chipvpn_t *vpn, const void *packet, size_t size, uint32_t sender_index, const uint8_t *mac1, chipvpn_address_t *address, bool under_load) {
+	int status = chipvpn_cookie_validate_packet(&vpn->device, packet, size, address, under_load);
 	if(status == CHIPVPN_COOKIE_OK) {
 		return true;
 	}
@@ -112,17 +113,17 @@ static bool chipvpn_validate_handshake(chipvpn_t *vpn, const void *packet, size_
 	return false;
 }
 
-/* handshake initiation from a peer */
-static void chipvpn_handle_auth(chipvpn_t *vpn, uint8_t *buffer, size_t size, chipvpn_address_t *address) {
+/* handshake initiation from a peer, true when it got as far as the diffie-hellman */
+static bool chipvpn_handle_auth(chipvpn_t *vpn, uint8_t *buffer, size_t size, chipvpn_address_t *address, bool under_load) {
 	if(size != sizeof(chipvpn_packet_auth_t)) {
-		return;
+		return false;
 	}
 
 	chipvpn_packet_auth_t *packet = (chipvpn_packet_auth_t*)buffer;
 
-	/* mac1, and mac2 + ratelimit when overloaded */
-	if(!chipvpn_validate_handshake(vpn, packet, size, le32toh(packet->sender_index), packet->mac1, address)) {
-		return;
+	/* mac1, and mac2 + ratelimit when under load */
+	if(!chipvpn_validate_handshake(vpn, packet, size, le32toh(packet->sender_index), packet->mac1, address, under_load)) {
+		return false;
 	}
 
 	chipvpn_peer_t *peer = NULL;
@@ -135,35 +136,38 @@ static void chipvpn_handle_auth(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 		if(status == CHIPVPN_NOISE_ERR_LOOKUP) {
 			chipvpn_ipc_send_auth(&vpn->ipc, static_public, address, packet);
 		}
-		return;
+		return true;
 	}
 
 	chipvpn_peer_complete_handshake(peer, &vpn->device, &vpn->udp, address, false);
 	chipvpn_device_wake_peer(&vpn->device, peer);
+	return true;
 }
 
-/* handshake response to an initiation we just sent */
-static void chipvpn_handle_auth_reply(chipvpn_t *vpn, uint8_t *buffer, size_t size, chipvpn_address_t *address) {
+/* handshake response to an initiation we just sent, true when it got as far as the diffie-hellman */
+static bool chipvpn_handle_auth_reply(chipvpn_t *vpn, uint8_t *buffer, size_t size, chipvpn_address_t *address, bool under_load) {
 	if(size != sizeof(chipvpn_packet_auth_reply_t)) {
-		return;
+		return false;
 	}
 
 	chipvpn_packet_auth_reply_t *packet = (chipvpn_packet_auth_reply_t*)buffer;
 
-	/* mac1, and mac2 + ratelimit when overloaded */
-	if(!chipvpn_validate_handshake(vpn, packet, size, le32toh(packet->sender_index), packet->mac1, address)) {
-		return;
+	/* mac1, and mac2 + ratelimit when under load */
+	if(!chipvpn_validate_handshake(vpn, packet, size, le32toh(packet->sender_index), packet->mac1, address, under_load)) {
+		return false;
 	}
 
 	chipvpn_peer_t *peer = NULL;
 
-	/* process auth reply packet */
-	if(chipvpn_noise_consume_reply(&vpn->device, &peer, packet) != CHIPVPN_NOISE_OK) {
-		return;
+	/* process auth reply packet, a reply to none of our initiations is dropped before any diffie-hellman */
+	int status = chipvpn_noise_consume_reply(&vpn->device, &peer, packet);
+	if(status != CHIPVPN_NOISE_OK) {
+		return status != CHIPVPN_NOISE_ERR_LOOKUP;
 	}
 
 	chipvpn_peer_complete_handshake(peer, &vpn->device, &vpn->udp, address, true);
 	chipvpn_device_wake_peer(&vpn->device, peer);
+	return true;
 }
 
 /* cookie reply from an overloaded peer */
@@ -277,9 +281,16 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	chipvpn_queue_push(&vpn->device.tx_queue, payload, unpadded, NULL);
 }
 
-/* socket => tunnel */
+/* socket => tunnel, handshakes into their queue */
 static void chipvpn_service_udp(chipvpn_t *vpn) {
-	while(chipvpn_queue_pop_acquire(&vpn->udp.rx_queue) && chipvpn_queue_push_acquire(&vpn->device.tx_queue)) {
+	chipvpn_queue_entry_t *entry;
+
+	while((entry = chipvpn_queue_pop_acquire(&vpn->udp.rx_queue))) {
+		/* only data is written to the tunnel, so only data waits for room in its queue */
+		if(entry->size > 0 && entry->buffer[0] == CHIPVPN_PACKET_DATA && !chipvpn_queue_push_acquire(&vpn->device.tx_queue)) {
+			break;
+		}
+
 		uint8_t buffer[QUEUE_ENTRY_SIZE];
 		chipvpn_address_t address;
 
@@ -289,11 +300,34 @@ static void chipvpn_service_udp(chipvpn_t *vpn) {
 		}
 
 		switch(buffer[0]) {
-			case CHIPVPN_PACKET_AUTH:       chipvpn_handle_auth(vpn, buffer, r, &address);       break;
-			case CHIPVPN_PACKET_AUTH_REPLY: chipvpn_handle_auth_reply(vpn, buffer, r, &address); break;
-			case CHIPVPN_PACKET_COOKIE:     chipvpn_handle_cookie(vpn, buffer, r);               break;
-			case CHIPVPN_PACKET_DATA:       chipvpn_handle_data(vpn, buffer, r, &address);       break;
+			case CHIPVPN_PACKET_AUTH:
+			case CHIPVPN_PACKET_AUTH_REPLY: chipvpn_handshake_queue_push(&vpn->device.handshake_queue, buffer, r, &address); break;
+			case CHIPVPN_PACKET_COOKIE:     chipvpn_handle_cookie(vpn, buffer, r);                                         break;
+			case CHIPVPN_PACKET_DATA:       chipvpn_handle_data(vpn, buffer, r, &address);                                 break;
 		}
+	}
+}
+
+/*
+ * the handshakes that wait, after the data, until one gets to the diffie-hellman. the mac checks and cookie replies
+ * are cheap and don't count, so the queue only grows while handshakes come faster than the server can take them, and
+ * from 1/8 full the device is under load. stops while the udp tx queue has no room for the answer, the rest wait
+ */
+static void chipvpn_service_handshakes(chipvpn_t *vpn) {
+	chipvpn_handshake_queue_t *queue = &vpn->device.handshake_queue;
+	chipvpn_handshake_entry_t *handshake;
+	bool dh = false;
+
+	while(!dh && chipvpn_queue_push_acquire(&vpn->udp.tx_queue) && (handshake = chipvpn_handshake_queue_front(queue))) {
+		bool under_load = chipvpn_handshake_queue_under_load(queue);
+
+		if(handshake->packet[0] == CHIPVPN_PACKET_AUTH) {
+			dh = chipvpn_handle_auth(vpn, handshake->packet, handshake->size, &handshake->address, under_load);
+		} else {
+			dh = chipvpn_handle_auth_reply(vpn, handshake->packet, handshake->size, &handshake->address, under_load);
+		}
+
+		chipvpn_handshake_queue_pop(queue);
 	}
 }
 
@@ -388,6 +422,8 @@ void chipvpn_service(chipvpn_t *vpn) {
 	chipvpn_service_udp(vpn);
 	/* chipvpn device service */
 	chipvpn_service_device(vpn);
+	/* the handshakes that wait, after the data both ways */
+	chipvpn_service_handshakes(vpn);
 }
 
 void chipvpn_cleanup(chipvpn_t *vpn) {

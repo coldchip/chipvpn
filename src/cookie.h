@@ -16,10 +16,6 @@ extern "C"
 typedef struct chipvpn_device chipvpn_device_t;
 typedef struct chipvpn_peer   chipvpn_peer_t;
 
-/* overload timers (wireguard compliant) */
-#define CHIPVPN_OVERLOAD_RATE    100U
-#define CHIPVPN_OVERLOAD_TIMEOUT 1000ULL
-
 /* cookie timers (wireguard compliant) */
 #define CHIPVPN_COOKIE_MAX_AGE   120000ULL
 #define CHIPVPN_COOKIE_LATENCY   5000ULL
@@ -58,8 +54,6 @@ typedef struct {
 	uint8_t mac1[POLY1305_MAC_SIZE];
 } chipvpn_cookie_t;
 
-bool           chipvpn_cookie_count_handshake();
-
 bool           chipvpn_cookie_compute(chipvpn_device_t *device, uint8_t *cookie, chipvpn_address_t *address);
 void           chipvpn_cookie_label_key(uint8_t *key, const char *label, const uint8_t *peer_pub);
 void           chipvpn_cookie_compute_mac1(const void *packet, size_t size, uint8_t *mac1, const uint8_t *peer_pub);
@@ -68,7 +62,7 @@ bool           chipvpn_cookie_check_mac1(chipvpn_device_t *device, const void *p
 bool           chipvpn_cookie_check_mac2(chipvpn_device_t *device, const void *packet, size_t size, chipvpn_address_t *address);
 
 void           chipvpn_cookie_add_macs(chipvpn_peer_t *peer, void *packet, size_t size);
-int            chipvpn_cookie_validate_packet(chipvpn_device_t *device, const void *packet, size_t size, chipvpn_address_t *address);
+int            chipvpn_cookie_validate_packet(chipvpn_device_t *device, const void *packet, size_t size, chipvpn_address_t *address, bool under_load);
 
 int            chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *packet, uint32_t receiver_index, const uint8_t *mac1, chipvpn_address_t *address);
 int            chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_cookie_t *packet);
