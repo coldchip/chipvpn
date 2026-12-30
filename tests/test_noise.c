@@ -70,8 +70,6 @@ typedef struct {
 
 static void fixture_init(handshake_fixture_t *fx) {
 	memset(fx, 0, sizeof(*fx));
-	chipvpn_list_clear(&fx->c_dev.peers);
-	chipvpn_list_clear(&fx->s_dev.peers);
 
 	uint8_t c_priv[32], c_pub[32], s_priv[32], s_pub[32];
 	TEST_ASSERT(chipvpn_noise_generate_keypair(c_pub, c_priv));
@@ -552,13 +550,12 @@ typedef struct {
 
 static void timers_init(timers_fixture_t *fx) {
 	memset(fx, 0, sizeof(*fx));
-	chipvpn_list_clear(&fx->device.peers);
 	TEST_ASSERT(chipvpn_queue_init(&fx->udp.tx_queue, 32));
 }
 
 static void timers_cleanup(timers_fixture_t *fx) {
 	while(!chipvpn_list_empty(&fx->device.peers)) {
-		chipvpn_device_remove_peer(&fx->device, (chipvpn_peer_t *)chipvpn_list_begin(&fx->device.peers));
+		chipvpn_device_remove_peer(&fx->device, chipvpn_list_front(&fx->device.peers));
 	}
 	TEST_ASSERT(fx->device.peers_timer.nodes == NULL);
 	chipvpn_queue_cleanup(&fx->udp.tx_queue);

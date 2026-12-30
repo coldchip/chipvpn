@@ -28,7 +28,6 @@ static void node_init(userspace_node_t *n) {
 	n->vpn.device.fd  = open("/dev/null", O_RDWR | O_CLOEXEC);
 	n->vpn.device.mtu = 1420;
 	TEST_ASSERT(n->vpn.device.fd >= 0);
-	chipvpn_list_clear(&n->vpn.device.peers);
 	TEST_ASSERT(chipvpn_queue_init(&n->vpn.device.tx_queue, 4));
 	TEST_ASSERT(chipvpn_queue_init(&n->vpn.device.rx_queue, 4));
 	TEST_ASSERT(chipvpn_ratelimit_init(&n->vpn.device.ratelimit));
@@ -40,7 +39,7 @@ static void node_init(userspace_node_t *n) {
 
 static void node_cleanup(userspace_node_t *n) {
 	while(!chipvpn_list_empty(&n->vpn.device.peers)) {
-		chipvpn_device_remove_peer(&n->vpn.device, (chipvpn_peer_t *)chipvpn_list_begin(&n->vpn.device.peers));
+		chipvpn_device_remove_peer(&n->vpn.device, chipvpn_list_front(&n->vpn.device.peers));
 	}
 	free(n->vpn.device.postup);
 	free(n->vpn.device.postdown);
@@ -110,8 +109,7 @@ static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, 
 
 /* config lines and packet handlers wake a peer whenever one of its events comes forward, so no timer is late */
 static void assert_timers_on_time(userspace_node_t *n) {
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n->vpn.device.peers); p != chipvpn_list_end(&n->vpn.device.peers); p = chipvpn_list_next(p)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t *)p;
+	for(chipvpn_peer_t *peer = chipvpn_list_front(&n->vpn.device.peers); peer; peer = chipvpn_list_next(&peer->node)) {
 		TEST_ASSERT(LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
 	}
 }
@@ -699,17 +697,17 @@ static void test_ephemeral_peer_expiry(void) {
 	assert_timers_on_time(&n);
 
 	/* both peers were last confirmed one second short of CHIPVPN_EPHEMERAL_EXPIRY ago: nothing is removed */
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n.vpn.device.peers); p != chipvpn_list_end(&n.vpn.device.peers); p = chipvpn_list_next(p)) {
-		((chipvpn_peer_t *)p)->last_ipc_rx -= CHIPVPN_EPHEMERAL_EXPIRY - 1000ULL;
-		chipvpn_device_wake_peer(&n.vpn.device, (chipvpn_peer_t *)p); /* the timer was set by hand */
+	for(chipvpn_peer_t *peer = chipvpn_list_front(&n.vpn.device.peers); peer; peer = chipvpn_list_next(&peer->node)) {
+		peer->last_ipc_rx -= CHIPVPN_EPHEMERAL_EXPIRY - 1000ULL;
+		chipvpn_device_wake_peer(&n.vpn.device, peer); /* the timer was set by hand */
 	}
 	chipvpn_service(&n.vpn);
 	TEST_ASSERT(chipvpn_list_size(&n.vpn.device.peers) == 2);
 
 	/* once CHIPVPN_EPHEMERAL_EXPIRY has passed, only the ephemeral peer is removed */
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&n.vpn.device.peers); p != chipvpn_list_end(&n.vpn.device.peers); p = chipvpn_list_next(p)) {
-		((chipvpn_peer_t *)p)->last_ipc_rx -= 1000ULL;
-		chipvpn_device_wake_peer(&n.vpn.device, (chipvpn_peer_t *)p);
+	for(chipvpn_peer_t *peer = chipvpn_list_front(&n.vpn.device.peers); peer; peer = chipvpn_list_next(&peer->node)) {
+		peer->last_ipc_rx -= 1000ULL;
+		chipvpn_device_wake_peer(&n.vpn.device, peer);
 	}
 	chipvpn_service(&n.vpn);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, perm_pub) != NULL);
@@ -771,7 +769,7 @@ static void test_config_lines_take_effect_as_they_arrive(void) {
 	/* the ipc server sends one line per command, and allow: may come before public: as in config.txt */
 	chipvpn_config_command(&n.vpn, "section:peer\n");
 	chipvpn_config_command(&n.vpn, "allow:10.9.0.0/16\n");
-	chipvpn_peer_t *peer = (chipvpn_peer_t *)chipvpn_list_begin(&n.vpn.device.peers);
+	chipvpn_peer_t *peer = chipvpn_list_front(&n.vpn.device.peers);
 	TEST_ASSERT(chipvpn_device_lookup_peer_by_allowip(&n.vpn.device, &inside) == peer);
 
 	snprintf(line, sizeof(line), "public:%s\n", pub_b64);

@@ -49,7 +49,6 @@ bool chipvpn_device_init(chipvpn_device_t *device) {
 	device->last_dashboard = 0ULL;
 	device->postup         = NULL;
 	device->postdown       = NULL;
-	chipvpn_list_clear(&device->peers);
 
 	if(!chipvpn_queue_init(&device->tx_queue, 4)) {
 		close(fd);
@@ -93,14 +92,14 @@ chipvpn_peer_t *chipvpn_device_add_peer(chipvpn_device_t *device) {
 	/* woken like after any other change, so its next event is worked out in one place */
 	chipvpn_device_wake_peer(device, peer);
 
-	chipvpn_list_insert(chipvpn_list_end(&device->peers), peer);
+	chipvpn_list_insert(&device->peers, &peer->node, peer);
 
 	return peer;
 }
 
 /* removes peer and clean up any lookups of itself from device */
 void chipvpn_device_remove_peer(chipvpn_device_t *device, chipvpn_peer_t *peer) {
-	chipvpn_list_remove(&peer->node);
+	chipvpn_list_remove(&device->peers, &peer->node);
 	chipvpn_timer_remove(&device->peers_timer, &peer->node_timer);
 	chipvpn_trie_remove(&device->peers_allow, &peer->node_allow);
 	chipvpn_hashtable_remove(&device->peers_pubkey, &peer->node_pubkey);
@@ -345,8 +344,8 @@ static void chipvpn_device_dashboard_render(chipvpn_device_t *device) {
 	DASHBOARD_LINE("┣%s┫", DASHBOARD_RULE);
 
 	size_t rank = 0;
-	for(chipvpn_list_node_t *p = chipvpn_list_begin(&device->peers); p != chipvpn_list_end(&device->peers) && rank < CHIPVPN_DASHBOARD_TOP_PEERS; p = chipvpn_list_next(p)) {
-		chipvpn_device_dashboard_peer(++rank, (chipvpn_peer_t*)p, chipvpn_get_tick());
+	for(chipvpn_peer_t *peer = chipvpn_list_front(&device->peers); peer && rank < CHIPVPN_DASHBOARD_TOP_PEERS; peer = chipvpn_list_next(&peer->node)) {
+		chipvpn_device_dashboard_peer(++rank, peer, chipvpn_get_tick());
 	}
 
 	if(rank == 0) {
@@ -668,8 +667,7 @@ void chipvpn_device_postselect(chipvpn_device_t *device, fd_set *rdset, fd_set *
 
 void chipvpn_device_cleanup(chipvpn_device_t *device) {
 	while(!chipvpn_list_empty(&device->peers)) {
-		chipvpn_peer_t *peer = (chipvpn_peer_t *)chipvpn_list_begin(&device->peers);
-		chipvpn_device_remove_peer(device, peer);
+		chipvpn_device_remove_peer(device, chipvpn_list_front(&device->peers));
 	}
 	chipvpn_trie_cleanup(&device->peers_allow);
 

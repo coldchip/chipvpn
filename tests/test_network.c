@@ -382,26 +382,48 @@ static void test_queue_ring_and_scatter_gather(void) {
 }
 
 typedef struct {
-	chipvpn_list_node_t node;
 	int id;
+	/* not the first member, the node carries its value */
+	chipvpn_list_node_t node;
 } list_item_t;
 
+/* the ids front to back, as the digits of one number */
+static int list_ids(chipvpn_list_t *list) {
+	int ids = 0;
+	for(list_item_t *item = chipvpn_list_front(list); item; item = chipvpn_list_next(&item->node)) {
+		ids = ids * 10 + item->id;
+	}
+	return ids;
+}
+
 static void test_list_and_util_helpers(void) {
-	chipvpn_list_t list;
-	chipvpn_list_clear(&list);
+	/* a zeroed list is empty, without an init call */
+	chipvpn_list_t list = {0};
 	TEST_ASSERT(chipvpn_list_empty(&list));
 	TEST_ASSERT(chipvpn_list_size(&list) == 0);
+	TEST_ASSERT(chipvpn_list_front(&list) == NULL && chipvpn_list_back(&list) == NULL);
 
+	/* values stay in the order they were inserted */
 	list_item_t a = {.id = 1}, b = {.id = 2}, c = {.id = 3};
-	chipvpn_list_insert(chipvpn_list_end(&list), &a);
-	chipvpn_list_insert(chipvpn_list_end(&list), &b);
-	chipvpn_list_insert(chipvpn_list_end(&list), &c);
-	TEST_ASSERT(chipvpn_list_size(&list) == 3);
-	TEST_ASSERT(((list_item_t *)chipvpn_list_front(&list))->id == 1);
-	TEST_ASSERT(((list_item_t *)chipvpn_list_back(&list))->id == 3);
+	chipvpn_list_insert(&list, &a.node, &a);
+	chipvpn_list_insert(&list, &b.node, &b);
+	chipvpn_list_insert(&list, &c.node, &c);
+	TEST_ASSERT(chipvpn_list_size(&list) == 3 && list_ids(&list) == 123);
+	TEST_ASSERT(chipvpn_list_front(&list) == &a && chipvpn_list_back(&list) == &c);
 
-	chipvpn_list_remove(&b.node);
-	TEST_ASSERT(chipvpn_list_size(&list) == 2);
+	/* out of the middle, then again, which changes nothing */
+	chipvpn_list_remove(&list, &b.node);
+	chipvpn_list_remove(&list, &b.node);
+	TEST_ASSERT(chipvpn_list_size(&list) == 2 && list_ids(&list) == 13);
+
+	/* the ends follow the first and the last value, and a removed node can go back in */
+	chipvpn_list_remove(&list, &c.node);
+	TEST_ASSERT(chipvpn_list_back(&list) == &a && list_ids(&list) == 1);
+	chipvpn_list_insert(&list, &b.node, &b);
+	chipvpn_list_remove(&list, &a.node);
+	TEST_ASSERT(chipvpn_list_front(&list) == &b && chipvpn_list_back(&list) == &b && list_ids(&list) == 2);
+	chipvpn_list_remove(&list, &b.node);
+	TEST_ASSERT(chipvpn_list_empty(&list) && chipvpn_list_front(&list) == NULL && chipvpn_list_back(&list) == NULL);
 
 	/* chipvpn_sgets across LF and CRLF */
 	const char *text = "first:1\r\nsecond:2\nthird:3";

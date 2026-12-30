@@ -54,7 +54,6 @@ enum {
 };
 
 typedef struct chipvpn_device {
-	chipvpn_list_node_t node;
 	int fd;
 	char dev[IF_NAMESIZE];
 	int mtu;
