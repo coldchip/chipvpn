@@ -28,8 +28,6 @@ void chipvpn_noise_init(uint8_t *chain_key, uint8_t *hash_key, const uint8_t *pe
 }
 
 bool chipvpn_noise_generate_keypair(uint8_t *public_key, uint8_t *private_key) {
-	static const uint8_t basepoint[CURVE25519_KEY_SIZE] = {9};
-
 	if(!chipvpn_secure_random(private_key, CURVE25519_KEY_SIZE)) {
 		return false;
 	}
@@ -37,7 +35,7 @@ bool chipvpn_noise_generate_keypair(uint8_t *public_key, uint8_t *private_key) {
 	private_key[0] &= 248;
 	private_key[31] = (private_key[31] & 127) | 64;
 
-	return chipvpn_curve25519(public_key, private_key, basepoint);
+	return chipvpn_curve25519_derive_public(public_key, private_key);
 }
 
 bool chipvpn_noise_encrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key, uint8_t *data, size_t size, uint8_t *mac) {

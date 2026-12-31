@@ -847,3 +847,9 @@ bool chipvpn_curve25519(u8 *mypublic, const u8 *secret, const u8 *basepoint) {
 
 	return (acc != 0) ? true : false;
 }
+
+bool chipvpn_curve25519_derive_public(u8 *mypublic, const u8 *secret) {
+	static const u8 basepoint[CURVE25519_KEY_SIZE] = {9};
+
+	return chipvpn_curve25519(mypublic, secret, basepoint);
+}
