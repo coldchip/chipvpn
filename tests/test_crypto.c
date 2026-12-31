@@ -241,7 +241,7 @@ static void test_blake2s_rfc7693(void) {
 	}
 	uint8_t key[32] = {1, 2, 3, 4, 5};
 	uint8_t tag1[16], tag2[16];
-	blake2s_ctx ctx;
+	blake2s_ctx_t ctx;
 	TEST_ASSERT(blake2s(tag1, sizeof(tag1), key, sizeof(key), data, sizeof(data)) == 0);
 	TEST_ASSERT(blake2s_init(&ctx, sizeof(tag2), key, sizeof(key)) == 0);
 	blake2s_update(&ctx, data, 17);

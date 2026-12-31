@@ -9,7 +9,7 @@
 #include "timer.h"
 
 void chipvpn_noise_concat(uint8_t *hash, const uint8_t *src, size_t size) {
-	blake2s_ctx ctx;
+	blake2s_ctx_t ctx;
 	blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
 	blake2s_update(&ctx, hash, BLAKE2S_HASH_SIZE);
 	blake2s_update(&ctx, src, size);
@@ -41,7 +41,7 @@ bool chipvpn_noise_generate_keypair(uint8_t *public_key, uint8_t *private_key) {
 }
 
 bool chipvpn_noise_encrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key, uint8_t *data, size_t size, uint8_t *mac) {
-	blake2s_ctx ctx;
+	blake2s_ctx_t ctx;
 
 	if(!chipvpn_crypto_chacha20_poly1305_encrypt(cipher_key, data, size, 0, hash_key, BLAKE2S_HASH_SIZE, mac)) {
 		return false;
@@ -59,7 +59,7 @@ bool chipvpn_noise_encrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key,
 }
 
 bool chipvpn_noise_decrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key, uint8_t *data, size_t size, const uint8_t *mac) {
-	blake2s_ctx ctx;
+	blake2s_ctx_t ctx;
 
 	blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
 	blake2s_update(&ctx, hash_key, BLAKE2S_HASH_SIZE);

@@ -45,11 +45,11 @@ typedef struct {
 	uint32_t t[2];                      // total number of bytes
 	size_t c;                           // pointer for b[]
 	size_t outlen;                      // digest size
-} blake2s_ctx;
+} blake2s_ctx_t;
 
-int       blake2s_init(blake2s_ctx *ctx, size_t outlen, const void *key, size_t keylen);
-void      blake2s_update(blake2s_ctx *ctx, const void *in, size_t inlen);
-void      blake2s_final(blake2s_ctx *ctx, void *out);
+int       blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, size_t keylen);
+void      blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen);
+void      blake2s_final(blake2s_ctx_t *ctx, void *out);
 int       blake2s(void *out, size_t outlen, const void *key, size_t keylen, const void *in, size_t inlen);
 void      blake2s_hmac(uint8_t *digest, const uint8_t *key, size_t key_len, const uint8_t *text, size_t text_len);
 
