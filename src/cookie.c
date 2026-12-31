@@ -44,14 +44,14 @@ bool chipvpn_cookie_compute(chipvpn_device_t *device, uint8_t *cookie, chipvpn_a
 	uint16_t port = htobe16(address->port);
 
 	/* cookie is bound to the source ip and port */
-	blake2s_init(&ctx, CHIPVPN_COOKIE_SIZE, device->cookie.secret, sizeof(device->cookie.secret));
+	chipvpn_blake2s_init(&ctx, CHIPVPN_COOKIE_SIZE, device->cookie.secret, sizeof(device->cookie.secret));
 	if(address->type == CHIPVPN_ADDRESS_IPV4) {
-		blake2s_update(&ctx, &address->ipv4, sizeof(address->ipv4));
+		chipvpn_blake2s_update(&ctx, &address->ipv4, sizeof(address->ipv4));
 	} else {
-		blake2s_update(&ctx, address->ipv6, sizeof(address->ipv6));
+		chipvpn_blake2s_update(&ctx, address->ipv6, sizeof(address->ipv6));
 	}
-	blake2s_update(&ctx, &port, sizeof(port));
-	blake2s_final(&ctx, cookie);
+	chipvpn_blake2s_update(&ctx, &port, sizeof(port));
+	chipvpn_blake2s_final(&ctx, cookie);
 
 	return true;
 }
@@ -59,10 +59,10 @@ bool chipvpn_cookie_compute(chipvpn_device_t *device, uint8_t *cookie, chipvpn_a
 void chipvpn_cookie_label_key(uint8_t *key, const char *label, const uint8_t *peer_pub) {
 	blake2s_ctx_t ctx;
 
-	blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
-	blake2s_update(&ctx, label, strlen(label));
-	blake2s_update(&ctx, peer_pub, CURVE25519_KEY_SIZE);
-	blake2s_final(&ctx, key);
+	chipvpn_blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
+	chipvpn_blake2s_update(&ctx, label, strlen(label));
+	chipvpn_blake2s_update(&ctx, peer_pub, CURVE25519_KEY_SIZE);
+	chipvpn_blake2s_final(&ctx, key);
 }
 
 void chipvpn_cookie_compute_mac1(const void *packet, size_t size, uint8_t *mac1, const uint8_t *peer_pub) {
@@ -70,7 +70,7 @@ void chipvpn_cookie_compute_mac1(const void *packet, size_t size, uint8_t *mac1,
 
 	chipvpn_cookie_label_key(mac1_key, "mac1----", peer_pub);
 
-	blake2s(mac1, POLY1305_MAC_SIZE, mac1_key, sizeof(mac1_key), packet, size);
+	chipvpn_blake2s(mac1, POLY1305_MAC_SIZE, mac1_key, sizeof(mac1_key), packet, size);
 }
 
 void chipvpn_cookie_compute_mac2(const void *packet, size_t size, uint8_t *mac2, const uint8_t *cookie) {
@@ -79,7 +79,7 @@ void chipvpn_cookie_compute_mac2(const void *packet, size_t size, uint8_t *mac2,
 		return;
 	}
 
-	blake2s(mac2, POLY1305_MAC_SIZE, cookie, CHIPVPN_COOKIE_SIZE, packet, size);
+	chipvpn_blake2s(mac2, POLY1305_MAC_SIZE, cookie, CHIPVPN_COOKIE_SIZE, packet, size);
 }
 
 /* mac1 and mac2 are the last two fields of every handshake packet */

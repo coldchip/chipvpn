@@ -42,7 +42,7 @@ static void U32TO8(unsigned char *p, unsigned long v) {
 	p[3] = (v >> 24) & 0xff;
 }
 
-void poly1305_init(poly1305_ctx_t *ctx, const unsigned char key[32]) {
+void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const unsigned char key[32]) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
 
 	/* r &= 0xffffffc0ffffffc0ffffffc0fffffff */
@@ -129,7 +129,7 @@ static void poly1305_blocks(poly1305_state_internal_t *st, const unsigned char *
 	st->h[4] = h4;
 }
 
-POLY1305_NOINLINE void poly1305_finish(poly1305_ctx_t *ctx, unsigned char mac[16]) {
+POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, unsigned char mac[16]) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
 	unsigned long h0, h1, h2, h3, h4, c;
 	unsigned long g0, g1, g2, g3, g4;

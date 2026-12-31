@@ -14,7 +14,7 @@
 
 volatile sig_atomic_t quit = 0;
 
-void terminate(int type) {
+void chipvpn_terminate(int type) {
 	(void)type;
 
 	quit = 1;
@@ -61,11 +61,11 @@ static bool chipvpn_load_config(chipvpn_t *vpn, const char *path) {
 int chipvpn_main(int argc, char const *argv[]) {
 	srand((unsigned int)time(NULL));
 
-	signal(SIGINT, terminate);
-	signal(SIGTERM, terminate);
+	signal(SIGINT, chipvpn_terminate);
+	signal(SIGTERM, chipvpn_terminate);
 	signal(SIGPIPE, SIG_IGN);
-	signal(SIGHUP, terminate);
-	signal(SIGQUIT, terminate);
+	signal(SIGHUP, chipvpn_terminate);
+	signal(SIGQUIT, chipvpn_terminate);
 
 	setbuf(stdout, 0);
 

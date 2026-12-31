@@ -613,7 +613,7 @@ bool chipvpn_device_set_private_key(chipvpn_device_t *device, const char *key) {
 	device->static_private[31] = (device->static_private[31] & 127) | 64;
 
 	const uint8_t basepoint[CURVE25519_KEY_SIZE] = {9};
-	return curve25519(device->static_public, device->static_private, basepoint);
+	return chipvpn_curve25519(device->static_public, device->static_private, basepoint);
 }
 
 static inline bool chipvpn_device_raw_read(chipvpn_device_t *device, chipvpn_queue_entry_t *entry) {

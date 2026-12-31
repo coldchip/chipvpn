@@ -60,7 +60,7 @@ static void blake2s_compress(blake2s_ctx_t *ctx, int last) {
 //      1 <= outlen <= 32 gives the digest size in bytes.
 //      Secret key (also <= 32 bytes) is optional (keylen = 0).
 
-int blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, size_t keylen) {
+int chipvpn_blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, size_t keylen) {
 	size_t i;
 
 	if(outlen == 0 || outlen > 32 || keylen > 32) {
@@ -83,7 +83,7 @@ int blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, size_t keyl
 	}
 
 	if(keylen > 0) {
-		blake2s_update(ctx, key, keylen);
+		chipvpn_blake2s_update(ctx, key, keylen);
 		ctx->c = 64;                    // at the end
 	}
 
@@ -92,7 +92,7 @@ int blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, size_t keyl
 
 // Add "inlen" bytes from "in" into the hash.
 
-void blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen) {
+void chipvpn_blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen) {
 	size_t i;
 
 	for(i = 0; i < inlen; i++) {
@@ -111,7 +111,7 @@ void blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen) {
 // Generate the message digest (size given in init).
 //      Result placed in "out".
 
-void blake2s_final(blake2s_ctx_t *ctx, void *out) {
+void chipvpn_blake2s_final(blake2s_ctx_t *ctx, void *out) {
 	size_t i;
 
 	ctx->t[0] += ctx->c;                // mark last block offset
@@ -133,19 +133,19 @@ void blake2s_final(blake2s_ctx_t *ctx, void *out) {
 
 // Convenience function for all-in-one computation.
 
-int blake2s(void *out, size_t outlen, const void *key, size_t keylen, const void *in, size_t inlen) {
+int chipvpn_blake2s(void *out, size_t outlen, const void *key, size_t keylen, const void *in, size_t inlen) {
 	blake2s_ctx_t ctx;
 
-	if(blake2s_init(&ctx, outlen, key, keylen)) {
+	if(chipvpn_blake2s_init(&ctx, outlen, key, keylen)) {
 		return -1;
 	}
-	blake2s_update(&ctx, in, inlen);
-	blake2s_final(&ctx, out);
+	chipvpn_blake2s_update(&ctx, in, inlen);
+	chipvpn_blake2s_final(&ctx, out);
 
 	return 0;
 }
 
-void blake2s_hmac(uint8_t *digest, const uint8_t *key, size_t key_len, const uint8_t *text, size_t text_len) {
+void chipvpn_blake2s_hmac(uint8_t *digest, const uint8_t *key, size_t key_len, const uint8_t *text, size_t text_len) {
 	blake2s_ctx_t ctx;
 	uint8_t k_ipad[BLAKE2S_BLOCK_SIZE];
 	uint8_t k_opad[BLAKE2S_BLOCK_SIZE];
@@ -153,9 +153,9 @@ void blake2s_hmac(uint8_t *digest, const uint8_t *key, size_t key_len, const uin
 	uint8_t tk[BLAKE2S_HASH_SIZE];
 	if(key_len > BLAKE2S_BLOCK_SIZE) {
 		blake2s_ctx_t tctx;
-		blake2s_init(&tctx, BLAKE2S_HASH_SIZE, NULL, 0);
-		blake2s_update(&tctx, key, key_len);
-		blake2s_final(&tctx, tk);
+		chipvpn_blake2s_init(&tctx, BLAKE2S_HASH_SIZE, NULL, 0);
+		chipvpn_blake2s_update(&tctx, key, key_len);
+		chipvpn_blake2s_final(&tctx, tk);
 		key = tk;
 		key_len = BLAKE2S_HASH_SIZE;
 	}
@@ -170,13 +170,13 @@ void blake2s_hmac(uint8_t *digest, const uint8_t *key, size_t key_len, const uin
 		k_opad[i] ^= 0x5c;
 	}
 
-	blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
-	blake2s_update(&ctx, k_ipad, BLAKE2S_BLOCK_SIZE);
-	blake2s_update(&ctx, text, text_len);
-	blake2s_final(&ctx, digest);
+	chipvpn_blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
+	chipvpn_blake2s_update(&ctx, k_ipad, BLAKE2S_BLOCK_SIZE);
+	chipvpn_blake2s_update(&ctx, text, text_len);
+	chipvpn_blake2s_final(&ctx, digest);
 
-	blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
-	blake2s_update(&ctx, k_opad, BLAKE2S_BLOCK_SIZE);
-	blake2s_update(&ctx, digest, BLAKE2S_HASH_SIZE);
-	blake2s_final(&ctx, digest);
+	chipvpn_blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
+	chipvpn_blake2s_update(&ctx, k_opad, BLAKE2S_BLOCK_SIZE);
+	chipvpn_blake2s_update(&ctx, digest, BLAKE2S_HASH_SIZE);
+	chipvpn_blake2s_final(&ctx, digest);
 }

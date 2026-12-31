@@ -824,7 +824,7 @@ static void crecip(limb *out, const limb *z) {
 	/* 2^255 - 21 */ fmul(out,t1,z11);
 }
 
-bool curve25519(u8 *mypublic, const u8 *secret, const u8 *basepoint) {
+bool chipvpn_curve25519(u8 *mypublic, const u8 *secret, const u8 *basepoint) {
 	limb bp[10], x[10], z[11], zmone[10];
 	uint8_t e[32];
 	int i;

@@ -43,7 +43,7 @@ static chipvpn_ratelimit_entry_t *chipvpn_ratelimit_set(chipvpn_ratelimit_t *rat
 	memcpy(&in[1], &source, sizeof(source));
 
 	/* keyed hash, so sources can't be chosen to land in the same set */
-	blake2s(&hash, sizeof(hash), ratelimit->key, sizeof(ratelimit->key), in, sizeof(in));
+	chipvpn_blake2s(&hash, sizeof(hash), ratelimit->key, sizeof(ratelimit->key), in, sizeof(in));
 
 	return &ratelimit->map[(hash & (CHIPVPN_RATELIMIT_SETS - 1)) * CHIPVPN_RATELIMIT_WAYS];
 }

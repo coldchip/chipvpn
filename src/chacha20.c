@@ -1,6 +1,6 @@
 #include "chacha20.h"
 
-void chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *nonce) {
+void chipvpn_chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *nonce) {
 	ctx->state[0]  = 0x61707865; /* expa */
 	ctx->state[1]  = 0x3320646e; /* nd 3 */
 	ctx->state[2]  = 0x79622d32; /* 2-by */
@@ -21,12 +21,12 @@ void chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *nonce) {
 	ctx->position = 0;
 }
 
-void chacha20_set_counter(chacha20_t *ctx, uint32_t counter) {
+void chipvpn_chacha20_set_counter(chacha20_t *ctx, uint32_t counter) {
 	ctx->state[12] = (uint32_t)counter;
 	ctx->position = 0;
 }
 
-void chacha20_xcrypt_block(chacha20_t *ctx) {
+void chipvpn_chacha20_xcrypt_block(chacha20_t *ctx) {
 	uint32_t x[16];
 	memcpy(x, ctx->state, sizeof(x));
 
@@ -49,11 +49,11 @@ void chacha20_xcrypt_block(chacha20_t *ctx) {
 	ctx->state[12] = PLUS(ctx->state[12], 1);
 }
 
-void chacha20_xcrypt(chacha20_t *ctx, uint8_t *bytes, size_t size) {
+void chipvpn_chacha20_xcrypt(chacha20_t *ctx, uint8_t *bytes, size_t size) {
 	while(size > 0) {
 		size_t offset = ctx->position & 63;
 		if(offset == 0) {
-			chacha20_xcrypt_block(ctx);
+			chipvpn_chacha20_xcrypt_block(ctx);
 		}
 
 		size_t chunk = 64 - offset;
@@ -71,12 +71,12 @@ void chacha20_xcrypt(chacha20_t *ctx, uint8_t *bytes, size_t size) {
 	}
 }
 
-void hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce) {
+void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce) {
 	chacha20_t ctx;
 
 	/* same state as chacha20, except the 16 byte nonce also fills the counter word */
-	chacha20_init(&ctx, key, nonce + 4);
-	chacha20_set_counter(&ctx, PACK4_LE(nonce));
+	chipvpn_chacha20_init(&ctx, key, nonce + 4);
+	chipvpn_chacha20_set_counter(&ctx, PACK4_LE(nonce));
 
 	uint32_t *x = ctx.state;
 

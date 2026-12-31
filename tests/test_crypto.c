@@ -35,15 +35,15 @@ static void test_chacha20_rfc8439(void) {
 	memcpy(buf, plain, sizeof(buf));
 
 	chacha20_t ctx;
-	chacha20_init(&ctx, key, nonce);
-	chacha20_set_counter(&ctx, 1);
-	chacha20_xcrypt(&ctx, buf, sizeof(buf));
+	chipvpn_chacha20_init(&ctx, key, nonce);
+	chipvpn_chacha20_set_counter(&ctx, 1);
+	chipvpn_chacha20_xcrypt(&ctx, buf, sizeof(buf));
 	TEST_ASSERT(memcmp(buf, expected_first32, sizeof(expected_first32)) == 0);
 
 	/* decrypt back */
-	chacha20_init(&ctx, key, nonce);
-	chacha20_set_counter(&ctx, 1);
-	chacha20_xcrypt(&ctx, buf, sizeof(buf));
+	chipvpn_chacha20_init(&ctx, key, nonce);
+	chipvpn_chacha20_set_counter(&ctx, 1);
+	chipvpn_chacha20_xcrypt(&ctx, buf, sizeof(buf));
 	TEST_ASSERT(memcmp(buf, plain, sizeof(buf)) == 0);
 }
 
@@ -59,15 +59,15 @@ static void test_chacha20_streaming_chunks(void) {
 	}
 
 	chacha20_t ctx1, ctx2;
-	chacha20_init(&ctx1, key, nonce);
-	chacha20_xcrypt(&ctx1, oneshot, sizeof(oneshot));
+	chipvpn_chacha20_init(&ctx1, key, nonce);
+	chipvpn_chacha20_xcrypt(&ctx1, oneshot, sizeof(oneshot));
 
 	/* encrypt in irregular chunk sizes crossing 64-byte block boundaries */
 	static const size_t steps[] = {1, 3, 60, 1, 63, 64, 65, 73};
-	chacha20_init(&ctx2, key, nonce);
+	chipvpn_chacha20_init(&ctx2, key, nonce);
 	size_t off = 0;
 	for(size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
-		chacha20_xcrypt(&ctx2, chunked + off, steps[i]);
+		chipvpn_chacha20_xcrypt(&ctx2, chunked + off, steps[i]);
 		off += steps[i];
 	}
 	TEST_ASSERT(off == sizeof(chunked));
@@ -89,16 +89,16 @@ static void test_poly1305_rfc8439(void) {
 	};
 
 	uint8_t mac1[16], mac2[16];
-	poly1305_auth(mac1, (const unsigned char *)msg, sizeof(msg) - 1, key);
+	chipvpn_poly1305_auth(mac1, (const unsigned char *)msg, sizeof(msg) - 1, key);
 	TEST_ASSERT(memcmp(mac1, expected, sizeof(expected)) == 0);
 
 	/* multi-part streaming update */
 	poly1305_ctx_t ctx;
-	poly1305_init(&ctx, key);
-	poly1305_update(&ctx, (const unsigned char *)msg, 5);
-	poly1305_update(&ctx, (const unsigned char *)msg + 5, 19);
-	poly1305_update(&ctx, (const unsigned char *)msg + 24, (sizeof(msg) - 1) - 24);
-	poly1305_finish(&ctx, mac2);
+	chipvpn_poly1305_init(&ctx, key);
+	chipvpn_poly1305_update(&ctx, (const unsigned char *)msg, 5);
+	chipvpn_poly1305_update(&ctx, (const unsigned char *)msg + 5, 19);
+	chipvpn_poly1305_update(&ctx, (const unsigned char *)msg + 24, (sizeof(msg) - 1) - 24);
+	chipvpn_poly1305_finish(&ctx, mac2);
 	TEST_ASSERT(memcmp(mac2, expected, sizeof(expected)) == 0);
 }
 
@@ -122,7 +122,7 @@ static void test_hchacha20_vector(void) {
 	};
 
 	uint8_t out[32];
-	hchacha20(out, key, nonce);
+	chipvpn_hchacha20(out, key, nonce);
 	TEST_ASSERT(memcmp(out, expected, sizeof(expected)) == 0);
 }
 
@@ -228,10 +228,10 @@ static void test_blake2s_rfc7693(void) {
 	};
 
 	uint8_t out[32];
-	TEST_ASSERT(blake2s(out, sizeof(out), NULL, 0, "", 0) == 0);
+	TEST_ASSERT(chipvpn_blake2s(out, sizeof(out), NULL, 0, "", 0) == 0);
 	TEST_ASSERT(memcmp(out, expected_empty, sizeof(expected_empty)) == 0);
 
-	TEST_ASSERT(blake2s(out, sizeof(out), NULL, 0, "abc", 3) == 0);
+	TEST_ASSERT(chipvpn_blake2s(out, sizeof(out), NULL, 0, "abc", 3) == 0);
 	TEST_ASSERT(memcmp(out, expected_abc, sizeof(expected_abc)) == 0);
 
 	/* multi-block (>128 bytes) streaming vs one-shot keyed BLAKE2s */
@@ -242,12 +242,12 @@ static void test_blake2s_rfc7693(void) {
 	const uint8_t key[32] = {1, 2, 3, 4, 5};
 	uint8_t tag1[16], tag2[16];
 	blake2s_ctx_t ctx;
-	TEST_ASSERT(blake2s(tag1, sizeof(tag1), key, sizeof(key), data, sizeof(data)) == 0);
-	TEST_ASSERT(blake2s_init(&ctx, sizeof(tag2), key, sizeof(key)) == 0);
-	blake2s_update(&ctx, data, 17);
-	blake2s_update(&ctx, data + 17, 99);
-	blake2s_update(&ctx, data + 116, sizeof(data) - 116);
-	blake2s_final(&ctx, tag2);
+	TEST_ASSERT(chipvpn_blake2s(tag1, sizeof(tag1), key, sizeof(key), data, sizeof(data)) == 0);
+	TEST_ASSERT(chipvpn_blake2s_init(&ctx, sizeof(tag2), key, sizeof(key)) == 0);
+	chipvpn_blake2s_update(&ctx, data, 17);
+	chipvpn_blake2s_update(&ctx, data + 17, 99);
+	chipvpn_blake2s_update(&ctx, data + 116, sizeof(data) - 116);
+	chipvpn_blake2s_final(&ctx, tag2);
 	TEST_ASSERT(memcmp(tag1, tag2, sizeof(tag1)) == 0);
 }
 
@@ -265,12 +265,12 @@ static void test_blake2s_hmac_and_noise_kdf(void) {
 	TEST_ASSERT(memcmp(t2, t3, 32) != 0);
 	TEST_ASSERT(memcmp(t1, t3, 32) != 0);
 
-	/* long HMAC key (> 64 bytes) path in blake2s_hmac */
+	/* long HMAC key (> 64 bytes) path in chipvpn_blake2s_hmac */
 	uint8_t long_key[100];
 	memset(long_key, 0x5A, sizeof(long_key));
 	uint8_t d1[32], d2[32];
-	blake2s_hmac(d1, long_key, sizeof(long_key), (const uint8_t *)"msg", 3);
-	blake2s_hmac(d2, long_key, sizeof(long_key), (const uint8_t *)"msg", 3);
+	chipvpn_blake2s_hmac(d1, long_key, sizeof(long_key), (const uint8_t *)"msg", 3);
+	chipvpn_blake2s_hmac(d2, long_key, sizeof(long_key), (const uint8_t *)"msg", 3);
 	TEST_ASSERT(memcmp(d1, d2, 32) == 0);
 }
 
@@ -296,7 +296,7 @@ static void test_curve25519_rfc7748(void) {
 	};
 
 	uint8_t shared[32];
-	TEST_ASSERT(curve25519(shared, alice_priv, bob_pub));
+	TEST_ASSERT(chipvpn_curve25519(shared, alice_priv, bob_pub));
 	TEST_ASSERT(memcmp(shared, expected_shared, sizeof(expected_shared)) == 0);
 
 	/* Keypair clamping + DH commutativity */
@@ -306,8 +306,8 @@ static void test_curve25519_rfc7748(void) {
 	TEST_ASSERT((priv1[31] & 128U) == 0U && (priv1[31] & 64U) == 64U);
 
 	TEST_ASSERT(chipvpn_noise_generate_keypair(pub2, priv2));
-	TEST_ASSERT(curve25519(s1, priv1, pub2));
-	TEST_ASSERT(curve25519(s2, priv2, pub1));
+	TEST_ASSERT(chipvpn_curve25519(s1, priv1, pub2));
+	TEST_ASSERT(chipvpn_curve25519(s2, priv2, pub1));
 	TEST_ASSERT(memcmp(s1, s2, 32) == 0);
 }
 

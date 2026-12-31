@@ -19,7 +19,7 @@ typedef int64_t limb;
 
 #define CURVE25519_KEY_SIZE 32U
 
-bool curve25519(u8 *mypublic, const u8 *secret, const u8 *basepoint);
+bool chipvpn_curve25519(u8 *mypublic, const u8 *secret, const u8 *basepoint);
 
 #ifdef __cplusplus
 }
