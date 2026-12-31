@@ -16,11 +16,11 @@ extern "C"
  * the value of the longest network that contains the address. a zeroed trie is empty and valid.
  */
 
-typedef struct chipvpn_trie_node {
-	struct chipvpn_trie_node *child[2];
+typedef struct chipvpn_trie_node_t {
+	struct chipvpn_trie_node_t *child[2];
 	void *value;
 	/* next node with the same owner, see chipvpn_trie_insert() */
-	struct chipvpn_trie_node *next_owned;
+	struct chipvpn_trie_node_t *next_owned;
 	/* network as a 128 bit big endian number, ipv4 in the top 32 bits, bits past prefix are zero */
 	uint64_t key[2];
 	uint8_t prefix;

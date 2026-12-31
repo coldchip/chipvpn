@@ -15,9 +15,9 @@ extern "C"
  * a zeroed list is empty and valid, and a zeroed node is in no list.
  */
 
-typedef struct chipvpn_list_node {
-	struct chipvpn_list_node *next;
-	struct chipvpn_list_node *prev;
+typedef struct chipvpn_list_node_t {
+	struct chipvpn_list_node_t *next;
+	struct chipvpn_list_node_t *prev;
 	void *value;
 } chipvpn_list_node_t;
 

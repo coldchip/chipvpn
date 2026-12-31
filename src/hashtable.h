@@ -18,9 +18,9 @@ extern "C"
  * several nodes with an equal key the oldest is found first.
  */
 
-typedef struct chipvpn_hashtable_node {
-	struct chipvpn_hashtable_node  *next;
-	struct chipvpn_hashtable_node **pprev;
+typedef struct chipvpn_hashtable_node_t {
+	struct chipvpn_hashtable_node_t  *next;
+	struct chipvpn_hashtable_node_t **pprev;
 	void *value;
 	uint32_t hash;
 } chipvpn_hashtable_node_t;

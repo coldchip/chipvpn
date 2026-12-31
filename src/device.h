@@ -53,7 +53,7 @@ enum {
 	DASHBOARD_ONLINE
 };
 
-typedef struct chipvpn_device {
+typedef struct chipvpn_device_t {
 	int fd;
 	char dev[IF_NAMESIZE];
 	int mtu;

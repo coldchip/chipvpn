@@ -93,7 +93,7 @@ static void test_poly1305_rfc8439(void) {
 	TEST_ASSERT(memcmp(mac1, expected, sizeof(expected)) == 0);
 
 	/* multi-part streaming update */
-	poly1305_context ctx;
+	poly1305_ctx_t ctx;
 	poly1305_init(&ctx, key);
 	poly1305_update(&ctx, (const unsigned char *)msg, 5);
 	poly1305_update(&ctx, (const unsigned char *)msg + 5, 19);

@@ -43,7 +43,7 @@ enum {
 
 #define PEER_MAX_ALLOWEDIPS 32
 
-typedef struct chipvpn_peer {
+typedef struct chipvpn_peer_t {
 	chipvpn_list_node_t      node;
 	chipvpn_trie_node_t     *node_allow;
 	chipvpn_hashtable_node_t node_pubkey;
