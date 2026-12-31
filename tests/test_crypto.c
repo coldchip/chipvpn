@@ -89,15 +89,15 @@ static void test_poly1305_rfc8439(void) {
 	};
 
 	uint8_t mac1[16], mac2[16];
-	chipvpn_poly1305_auth(mac1, (const unsigned char *)msg, sizeof(msg) - 1, key);
+	chipvpn_poly1305_auth(mac1, (const uint8_t *)msg, sizeof(msg) - 1, key);
 	TEST_ASSERT(memcmp(mac1, expected, sizeof(expected)) == 0);
 
 	/* multi-part streaming update */
 	poly1305_ctx_t ctx;
 	chipvpn_poly1305_init(&ctx, key);
-	chipvpn_poly1305_update(&ctx, (const unsigned char *)msg, 5);
-	chipvpn_poly1305_update(&ctx, (const unsigned char *)msg + 5, 19);
-	chipvpn_poly1305_update(&ctx, (const unsigned char *)msg + 24, (sizeof(msg) - 1) - 24);
+	chipvpn_poly1305_update(&ctx, (const uint8_t *)msg, 5);
+	chipvpn_poly1305_update(&ctx, (const uint8_t *)msg + 5, 19);
+	chipvpn_poly1305_update(&ctx, (const uint8_t *)msg + 24, (sizeof(msg) - 1) - 24);
 	chipvpn_poly1305_finish(&ctx, mac2);
 	TEST_ASSERT(memcmp(mac2, expected, sizeof(expected)) == 0);
 }

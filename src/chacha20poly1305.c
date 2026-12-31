@@ -33,25 +33,25 @@ bool chipvpn_crypto_chacha20_poly1305_encrypt(const uint8_t *key, uint8_t *data,
 	chipvpn_chacha20_xcrypt(&chacha20_ctx, (uint8_t*)data, data_size);
 
 	// Update poly1305 with data and padding
-	chipvpn_poly1305_init(&poly1305_ctx, (unsigned char*)&block0);
+	chipvpn_poly1305_init(&poly1305_ctx, block0);
 
 	// Update poly1305 with aad
-	chipvpn_poly1305_update(&poly1305_ctx, (const unsigned char*)aad, aad_size);
-	chipvpn_poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - aad_size) & 0xf);
+	chipvpn_poly1305_update(&poly1305_ctx, aad, aad_size);
+	chipvpn_poly1305_update(&poly1305_ctx, pad0, (0x10 - aad_size) & 0xf);
 
 	// Update poly1305 with data
-	chipvpn_poly1305_update(&poly1305_ctx, (unsigned char*)data, data_size);
-	chipvpn_poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - data_size) & 0xf);
+	chipvpn_poly1305_update(&poly1305_ctx, data, data_size);
+	chipvpn_poly1305_update(&poly1305_ctx, pad0, (0x10 - data_size) & 0xf);
 
 	// Update poly1305 with size
 	uint64_t aad_size_64  = htole64((uint64_t)aad_size);
 	uint64_t data_size_64 = htole64((uint64_t)data_size);
 
-	chipvpn_poly1305_update(&poly1305_ctx, (unsigned char*)&aad_size_64, sizeof(aad_size_64));
-	chipvpn_poly1305_update(&poly1305_ctx, (unsigned char*)&data_size_64, sizeof(data_size_64));
+	chipvpn_poly1305_update(&poly1305_ctx, (const uint8_t*)&aad_size_64, sizeof(aad_size_64));
+	chipvpn_poly1305_update(&poly1305_ctx, (const uint8_t*)&data_size_64, sizeof(data_size_64));
 
 	// Compute poly1305 and output to mac
-	chipvpn_poly1305_finish(&poly1305_ctx, (unsigned char*)mac);
+	chipvpn_poly1305_finish(&poly1305_ctx, mac);
 
 	return true;
 }
@@ -77,25 +77,25 @@ bool chipvpn_crypto_chacha20_poly1305_decrypt(const uint8_t *key, uint8_t *data,
 	chipvpn_chacha20_xcrypt(&chacha20_ctx, (uint8_t*)block0, sizeof(block0));
 
 	// Update poly1305 with data and padding
-	chipvpn_poly1305_init(&poly1305_ctx, (unsigned char*)&block0);
+	chipvpn_poly1305_init(&poly1305_ctx, block0);
 
 	// Update poly1305 with aad
-	chipvpn_poly1305_update(&poly1305_ctx, (const unsigned char*)aad, aad_size);
-	chipvpn_poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - aad_size) & 0xf);
+	chipvpn_poly1305_update(&poly1305_ctx, aad, aad_size);
+	chipvpn_poly1305_update(&poly1305_ctx, pad0, (0x10 - aad_size) & 0xf);
 
 	// Update poly1305 with data
-	chipvpn_poly1305_update(&poly1305_ctx, (unsigned char*)data, data_size);
-	chipvpn_poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - data_size) & 0xf);
+	chipvpn_poly1305_update(&poly1305_ctx, data, data_size);
+	chipvpn_poly1305_update(&poly1305_ctx, pad0, (0x10 - data_size) & 0xf);
 
 	// Update poly1305 with size
 	uint64_t aad_size_64  = htole64((uint64_t)aad_size);
 	uint64_t data_size_64 = htole64((uint64_t)data_size);
 
-	chipvpn_poly1305_update(&poly1305_ctx, (unsigned char*)&aad_size_64, sizeof(aad_size_64));
-	chipvpn_poly1305_update(&poly1305_ctx, (unsigned char*)&data_size_64, sizeof(data_size_64));
+	chipvpn_poly1305_update(&poly1305_ctx, (const uint8_t*)&aad_size_64, sizeof(aad_size_64));
+	chipvpn_poly1305_update(&poly1305_ctx, (const uint8_t*)&data_size_64, sizeof(data_size_64));
 
 	// Compute poly1305 and output to mac
-	chipvpn_poly1305_finish(&poly1305_ctx, (unsigned char*)computed_mac);
+	chipvpn_poly1305_finish(&poly1305_ctx, computed_mac);
 
 	// Compare computed mac against input mac
 	if(chipvpn_secure_memcmp(computed_mac, mac, 16) != 0) {

@@ -25,7 +25,7 @@ static chipvpn_trie_node_t **chipvpn_trie_root(chipvpn_trie_t *trie, chipvpn_add
 }
 
 /* bit i of key, counting from the most significant one */
-static inline unsigned int chipvpn_trie_bit(const uint64_t *key, uint8_t i) {
+static inline uint32_t chipvpn_trie_bit(const uint64_t *key, uint8_t i) {
 	return (key[i / 64] >> (63 - i % 64)) & 1;
 }
 

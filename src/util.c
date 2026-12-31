@@ -71,7 +71,7 @@ char *chipvpn_sgets(char *buf, int n, const char **str) {
 
 const char *chipvpn_format_bytes(uint64_t bytes) {
 	static const char *const suffix[] = {"B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB"};
-	char length = sizeof(suffix) / sizeof(suffix[0]);
+	int length = sizeof(suffix) / sizeof(suffix[0]);
 
 	int i = 0;
 	double dblBytes = bytes;

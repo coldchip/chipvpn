@@ -11,13 +11,13 @@ extern "C"
 	#include <intrin.h>
 
 	typedef struct uint128_t {
-		unsigned long long lo;
-		unsigned long long hi;
+		uint64_t lo;
+		uint64_t hi;
 	} uint128_t;
 
 	#define MUL(out, x, y) out.lo = _umul128((x), (y), &out.hi)
-	#define ADD(out, in) { unsigned long long t = out.lo; out.lo += in.lo; out.hi += (out.lo < t) + in.hi; }
-	#define ADDLO(out, in) { unsigned long long t = out.lo; out.lo += in; out.hi += (out.lo < t); }
+	#define ADD(out, in) { uint64_t t = out.lo; out.lo += in.lo; out.hi += (out.lo < t) + in.hi; }
+	#define ADDLO(out, in) { uint64_t t = out.lo; out.lo += in; out.hi += (out.lo < t); }
 	#define SHR(in, shift) (__shiftright128(in.lo, in.hi, (shift)))
 	#define LO(in) (in.lo)
 
@@ -32,38 +32,38 @@ extern "C"
 	#define MUL(out, x, y) out = ((uint128_t)x * y)
 	#define ADD(out, in) out += in
 	#define ADDLO(out, in) out += in
-	#define SHR(in, shift) (unsigned long long)(in >> (shift))
-	#define LO(in) (unsigned long long)(in)
+	#define SHR(in, shift) (uint64_t)(in >> (shift))
+	#define LO(in) (uint64_t)(in)
 
 	#define POLY1305_NOINLINE __attribute__((noinline))
 #endif
 
 #define poly1305_block_size 16U
 
-/* 17 + sizeof(size_t) + 8*sizeof(unsigned long long) */
+/* 17 + sizeof(size_t) + 8*sizeof(uint64_t) */
 typedef struct poly1305_state_internal_t {
-	unsigned long long r[3];
-	unsigned long long h[3];
-	unsigned long long pad[2];
+	uint64_t r[3];
+	uint64_t h[3];
+	uint64_t pad[2];
 	size_t leftover;
-	unsigned char buffer[poly1305_block_size];
-	unsigned char final;
+	uint8_t buffer[poly1305_block_size];
+	uint8_t final;
 } poly1305_state_internal_t;
 
 /* interpret eight 8 bit unsigned integers as a 64 bit unsigned integer in little endian */
-static unsigned long long U8TO64(const unsigned char *p) {
-	return (((unsigned long long)(p[0] & 0xff)      ) |
-			((unsigned long long)(p[1] & 0xff) <<  8) |
-			((unsigned long long)(p[2] & 0xff) << 16) |
-			((unsigned long long)(p[3] & 0xff) << 24) |
-			((unsigned long long)(p[4] & 0xff) << 32) |
-			((unsigned long long)(p[5] & 0xff) << 40) |
-			((unsigned long long)(p[6] & 0xff) << 48) |
-			((unsigned long long)(p[7] & 0xff) << 56));
+static uint64_t U8TO64(const uint8_t *p) {
+	return (((uint64_t)(p[0] & 0xff)      ) |
+			((uint64_t)(p[1] & 0xff) <<  8) |
+			((uint64_t)(p[2] & 0xff) << 16) |
+			((uint64_t)(p[3] & 0xff) << 24) |
+			((uint64_t)(p[4] & 0xff) << 32) |
+			((uint64_t)(p[5] & 0xff) << 40) |
+			((uint64_t)(p[6] & 0xff) << 48) |
+			((uint64_t)(p[7] & 0xff) << 56));
 }
 
 /* store a 64 bit unsigned integer as eight 8 bit unsigned integers in little endian */
-static void U64TO8(unsigned char *p, unsigned long long v) {
+static void U64TO8(uint8_t *p, uint64_t v) {
 	p[0] = (v      ) & 0xff;
 	p[1] = (v >>  8) & 0xff;
 	p[2] = (v >> 16) & 0xff;
@@ -74,9 +74,9 @@ static void U64TO8(unsigned char *p, unsigned long long v) {
 	p[7] = (v >> 56) & 0xff;
 }
 
-void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const unsigned char key[32]) {
+void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t key[32]) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
-	unsigned long long t0, t1;
+	uint64_t t0, t1;
 
 	/* r &= 0xffffffc0ffffffc0ffffffc0fffffff */
 	t0 = U8TO64(&key[0]);
@@ -99,12 +99,12 @@ void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const unsigned char key[32]) {
 	st->final = 0;
 }
 
-static void poly1305_blocks(poly1305_state_internal_t *st, const unsigned char *m, size_t bytes) {
-	const unsigned long long hibit = (st->final) ? 0 : ((unsigned long long)1 << 40); /* 1 << 128 */
-	unsigned long long r0, r1, r2;
-	unsigned long long s1, s2;
-	unsigned long long h0, h1, h2;
-	unsigned long long c;
+static void poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, size_t bytes) {
+	const uint64_t hibit = (st->final) ? 0 : ((uint64_t)1 << 40); /* 1 << 128 */
+	uint64_t r0, r1, r2;
+	uint64_t s1, s2;
+	uint64_t h0, h1, h2;
+	uint64_t c;
 	uint128_t d0, d1, d2, d;
 
 	r0 = st->r[0];
@@ -119,7 +119,7 @@ static void poly1305_blocks(poly1305_state_internal_t *st, const unsigned char *
 	s2 = r2 * (5 << 2);
 
 	while(bytes >= poly1305_block_size) {
-		unsigned long long t0,t1;
+		uint64_t t0,t1;
 
 		/* h += m[i] */
 		t0 = U8TO64(&m[0]);
@@ -151,11 +151,11 @@ static void poly1305_blocks(poly1305_state_internal_t *st, const unsigned char *
 }
 
 
-POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, unsigned char mac[16]) {
+POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t mac[16]) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
-	unsigned long long h0, h1, h2, c;
-	unsigned long long g0, g1, g2;
-	unsigned long long t0, t1;
+	uint64_t h0, h1, h2, c;
+	uint64_t g0, g1, g2;
+	uint64_t t0, t1;
 
 	/* process the remaining block */
 	if(st->leftover) {
@@ -184,10 +184,10 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, unsigned cha
 	/* compute h + -p */
 	g0 = h0 + 5; c = (g0 >> 44); g0 &= 0xfffffffffff;
 	g1 = h1 + c; c = (g1 >> 44); g1 &= 0xfffffffffff;
-	g2 = h2 + c - ((unsigned long long)1 << 42);
+	g2 = h2 + c - ((uint64_t)1 << 42);
 
 	/* select h if h < p, or h + -p if h >= p */
-	c = (g2 >> ((sizeof(unsigned long long) * 8) - 1)) - 1;
+	c = (g2 >> ((sizeof(uint64_t) * 8) - 1)) - 1;
 	g0 &= c;
 	g1 &= c;
 	g2 &= c;

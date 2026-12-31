@@ -9,10 +9,6 @@ extern "C" {
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef _MSC_VER
-#define inline __inline
-#endif
-
 #define CURVE25519_KEY_SIZE 32U
 
 bool chipvpn_curve25519(uint8_t *shared, const uint8_t *private_key, const uint8_t *public_key);
