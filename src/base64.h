@@ -1,47 +1,31 @@
 #ifndef BASE64_H
 #define BASE64_H
 
-#ifdef __cplusplus 
-extern "C" {
+#ifdef __cplusplus
+extern "C"
+{
 #endif
 
-/*
-	base64.c - by Joe DF (joedf@ahkscript.org)
-	Released under the MIT License
-	
-	Revision: 2015-06-12 01:26:51
-	
-	Thank you for inspiration:
-	http://www.codeproject.com/Tips/813146/Fast-base-functions-for-encode-decode
-*/
-
 #include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
 
-//Base64 char table function - used internally for decoding
-unsigned int b64_int(unsigned int ch);
+/*
+ * base64 with the standard alphabet and = padding (rfc 4648 section 4). decoding is strict: the text has to be the
+ * base64 of exactly the number of bytes asked for, with nothing else in it and the unused bits of its last character
+ * zero, so every value has a single encoding and nothing is ever written past the output. neither direction branches
+ * on the data or looks it up in a table, so decoding a private key takes the same time whatever the key is, as it
+ * does in wireguard's own tools.
+ */
 
-// in_size : the number bytes to be encoded.
-// Returns the recommended memory size to be allocated for the output buffer excluding the null byte
-unsigned int b64e_size(unsigned int in_size);
+/* the length of the base64 of size bytes, not counting the NUL */
+#define CHIPVPN_BASE64_LEN(size) ((((size) + 2U) / 3U) * 4U)
 
-// in_size : the number bytes to be decoded.
-// Returns the recommended memory size to be allocated for the output buffer
-unsigned int b64d_size(unsigned int in_size);
+bool chipvpn_base64_encode(char *out, size_t out_size, const uint8_t *in, size_t size);
+bool chipvpn_base64_decode(uint8_t *out, size_t size, const char *in);
 
-// in : buffer of "raw" binary to be encoded.
-// in_len : number of bytes to be encoded.
-// out : pointer to buffer with enough memory, user is responsible for memory allocation, receives null-terminated string
-// returns size of output including null byte
-unsigned int b64_encode(const uint8_t* in, unsigned int in_len, uint8_t* out);
-
-// in : buffer of base64 string to be decoded.
-// in_len : number of bytes to be decoded.
-// out : pointer to buffer with enough memory, user is responsible for memory allocation, receives "raw" binary
-// returns size of output excluding null byte
-unsigned int b64_decode(const uint8_t* in, unsigned int in_len, uint8_t* out);
-
-#ifdef __cplusplus 
+#ifdef __cplusplus
 }
-#endif 
+#endif
 
 #endif

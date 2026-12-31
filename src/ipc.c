@@ -196,8 +196,8 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 	char static_public_b64[64] = {0};
 	char replay_b64[512]       = {0};
 
-	b64_encode(static_public, CURVE25519_KEY_SIZE, (uint8_t *)static_public_b64);
-	b64_encode((const uint8_t *)&replay, sizeof(replay), (uint8_t *)replay_b64);
+	chipvpn_base64_encode(static_public_b64, sizeof(static_public_b64), static_public, CURVE25519_KEY_SIZE);
+	chipvpn_base64_encode(replay_b64, sizeof(replay_b64), (const uint8_t *)&replay, sizeof(replay));
 
 	return chipvpn_ipc_printf(ipc, "auth %s %s %s %u", static_public_b64, replay_b64, chipvpn_address_to_char(address), address->port);
 }
@@ -205,7 +205,7 @@ bool chipvpn_ipc_send_auth(chipvpn_ipc_t *ipc, const uint8_t *static_public, chi
 bool chipvpn_ipc_send_check(chipvpn_ipc_t *ipc, const uint8_t *static_public, uint64_t tx, uint64_t rx) {
 	char static_public_b64[64] = {0};
 
-	b64_encode(static_public, CURVE25519_KEY_SIZE, (uint8_t *)static_public_b64);
+	chipvpn_base64_encode(static_public_b64, sizeof(static_public_b64), static_public, CURVE25519_KEY_SIZE);
 
 	return chipvpn_ipc_printf(ipc, "valid %s %" PRIu64 " %" PRIu64, static_public_b64, tx, rx);
 }

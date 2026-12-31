@@ -64,7 +64,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			}
 
 			uint8_t key32[CURVE25519_KEY_SIZE];
-			if(b64_decode((const uint8_t*)key_b64, strlen(key_b64), key32) != CURVE25519_KEY_SIZE) {
+			if(!chipvpn_base64_decode(key32, sizeof(key32), key_b64)) {
 				LOG_FATAL("invalid base64 public key for remove [%s]", key_b64);
 				return;
 			}
@@ -81,13 +81,13 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 		if(strcmp(key, "replay") == 0) {
 			size_t len = strlen(value);
-			if(len != b64e_size(sizeof(chipvpn_auth_replay_t))) {
+			if(len != CHIPVPN_BASE64_LEN(sizeof(chipvpn_auth_replay_t))) {
 				LOG_WARN("invalid auth payload length [%zu]", len);
 				continue;
 			}
 
 			chipvpn_auth_replay_t payload;
-			if(b64_decode((const uint8_t *)value, len, (uint8_t *)&payload) != sizeof(payload)) {
+			if(!chipvpn_base64_decode((uint8_t *)&payload, sizeof(payload), value)) {
 				LOG_WARN("failed to decode auth payload");
 				continue;
 			}
@@ -118,7 +118,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			}
 
 			uint8_t key32[CURVE25519_KEY_SIZE];
-			if(b64_decode((const uint8_t*)key_b64, strlen(key_b64), key32) != CURVE25519_KEY_SIZE) {
+			if(!chipvpn_base64_decode(key32, sizeof(key32), key_b64)) {
 				LOG_FATAL("invalid base64 public key for confirmation [%s]", key_b64);
 				return;
 			}

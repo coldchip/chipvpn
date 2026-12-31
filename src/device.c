@@ -319,7 +319,7 @@ static void chipvpn_device_dashboard_peer(size_t rank, chipvpn_peer_t *peer, uin
 	char rx[32];
 	char hs[32] = "-";
 
-	b64_encode(peer->config.static_public, CURVE25519_KEY_SIZE, (uint8_t *)b64);
+	chipvpn_base64_encode(b64, sizeof(b64), peer->config.static_public, CURVE25519_KEY_SIZE);
 	snprintf(key, sizeof(key), "%.6s..%.4s %s", b64, b64 + 40, type);
 
 	if(state == DASHBOARD_ONLINE) {
@@ -605,11 +605,7 @@ bool chipvpn_device_set_disabled(chipvpn_device_t *device) {
 }
 
 bool chipvpn_device_set_private_key(chipvpn_device_t *device, const char *key) {
-	if(strlen(key) != 44) {
-		return false;
-	}
-
-	if(b64_decode((const uint8_t*)key, strlen(key), device->static_private) != CURVE25519_KEY_SIZE) {
+	if(!chipvpn_base64_decode(device->static_private, CURVE25519_KEY_SIZE, key)) {
 		return false;
 	}
 

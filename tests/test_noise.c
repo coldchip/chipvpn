@@ -77,10 +77,10 @@ static void fixture_init(handshake_fixture_t *fx) {
 
 	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
 	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
-	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
-	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
-	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
-	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+	chipvpn_base64_encode(c_priv_b64, sizeof(c_priv_b64), c_priv, 32);
+	chipvpn_base64_encode(c_pub_b64,  sizeof(c_pub_b64),  c_pub,  32);
+	chipvpn_base64_encode(s_priv_b64, sizeof(s_priv_b64), s_priv, 32);
+	chipvpn_base64_encode(s_pub_b64,  sizeof(s_pub_b64),  s_pub,  32);
 
 	TEST_ASSERT(chipvpn_device_set_private_key(&fx->c_dev, c_priv_b64));
 	TEST_ASSERT(chipvpn_device_set_private_key(&fx->s_dev, s_priv_b64));
@@ -125,7 +125,7 @@ static void test_normal_handshake_and_psk(void) {
 	uint8_t psk[32];
 	memset(psk, 0xA5, sizeof(psk));
 	char psk_b64[64] = {0};
-	b64_encode(psk, sizeof(psk), (uint8_t *)psk_b64);
+	chipvpn_base64_encode(psk_b64, sizeof(psk_b64), psk, sizeof(psk));
 	TEST_ASSERT(chipvpn_peer_set_psk(fx.p_on_c, psk_b64));
 	TEST_ASSERT(chipvpn_peer_set_psk(fx.p_on_s, psk_b64));
 	TEST_ASSERT(!chipvpn_peer_set_psk(fx.p_on_c, "too_short"));

@@ -1,7 +1,6 @@
 #include "peer.h"
 #include <stdlib.h>
 #include <stddef.h>
-#include <string.h>
 #include <endian.h>
 #include "udp.h"
 #include "packet.h"
@@ -182,19 +181,11 @@ bool chipvpn_peer_set_endpoint(chipvpn_peer_t *peer, const char *address, uint16
 }
 
 bool chipvpn_peer_set_public_key(chipvpn_peer_t *peer, const char *key) {
-	if(strlen(key) != 44) {
-		return false;
-	}
-
-	return b64_decode((const uint8_t*)key, strlen(key), peer->config.static_public) == CURVE25519_KEY_SIZE;
+	return chipvpn_base64_decode(peer->config.static_public, CURVE25519_KEY_SIZE, key);
 }
 
 bool chipvpn_peer_set_psk(chipvpn_peer_t *peer, const char *key) {
-	if(strlen(key) != 44) {
-		return false;
-	}
-
-	return b64_decode((const uint8_t*)key, strlen(key), peer->config.psk) == BLAKE2S_HASH_SIZE;
+	return chipvpn_base64_decode(peer->config.psk, BLAKE2S_HASH_SIZE, key);
 }
 
 /* ack state transitions */

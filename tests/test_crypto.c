@@ -311,27 +311,130 @@ static void test_curve25519_rfc7748(void) {
 	TEST_ASSERT(memcmp(s1, s2, 32) == 0);
 }
 
-static void test_base64_roundtrip(void) {
-	uint8_t raw[64];
-	uint8_t enc[128];
-	uint8_t dec[64];
+/* RFC 4648 Section 10 */
+static void test_base64_rfc4648_vectors(void) {
+	static const char *const vectors[][2] = {
+		{"",       ""},
+		{"f",      "Zg=="},
+		{"fo",     "Zm8="},
+		{"foo",    "Zm9v"},
+		{"foob",   "Zm9vYg=="},
+		{"fooba",  "Zm9vYmE="},
+		{"foobar", "Zm9vYmFy"}
+	};
 
-	for(unsigned int len = 1; len <= sizeof(raw); len++) {
-		for(unsigned int i = 0; i < len; i++) {
-			raw[i] = (uint8_t)((i * 37U + len) & 0xFFU);
+	for(size_t i = 0; i < sizeof(vectors) / sizeof(vectors[0]); i++) {
+		const char *raw = vectors[i][0];
+		const char *b64 = vectors[i][1];
+		size_t      len = strlen(raw);
+		char        enc[16];
+		uint8_t     dec[8];
+
+		TEST_ASSERT(chipvpn_base64_encode(enc, sizeof(enc), (const uint8_t *)raw, len));
+		TEST_ASSERT(strcmp(enc, b64) == 0 && strlen(enc) == CHIPVPN_BASE64_LEN(len));
+		TEST_ASSERT(chipvpn_base64_decode(dec, len, b64));
+		TEST_ASSERT(memcmp(dec, raw, len) == 0);
+	}
+}
+
+static void test_base64_every_length_round_trips(void) {
+	uint8_t raw[192];
+	uint8_t dec[sizeof(raw) + 1];
+	char    enc[CHIPVPN_BASE64_LEN(sizeof(raw)) + 1];
+
+	for(size_t len = 0; len <= sizeof(raw); len++) {
+		for(size_t i = 0; i < len; i++) {
+			raw[i] = (uint8_t)(i * 37U + len * 101U);
 		}
-		memset(enc, 0, sizeof(enc));
-		memset(dec, 0, sizeof(dec));
 
-		unsigned int enc_len = b64_encode(raw, len, enc);
-		TEST_ASSERT(enc_len == b64e_size(len) + 1U);
-		unsigned int dec_len = b64_decode(enc, b64e_size(len), dec);
-		TEST_ASSERT(dec_len == len);
+		TEST_ASSERT(chipvpn_base64_encode(enc, sizeof(enc), raw, len));
+		TEST_ASSERT(strlen(enc) == CHIPVPN_BASE64_LEN(len));
+		TEST_ASSERT(chipvpn_base64_decode(dec, len, enc));
 		TEST_ASSERT(memcmp(raw, dec, len) == 0);
+
+		/* the text is the base64 of exactly len bytes, not one more or one fewer */
+		TEST_ASSERT(!chipvpn_base64_decode(dec, len + 1, enc));
+		TEST_ASSERT(len == 0 || !chipvpn_base64_decode(dec, len - 1, enc));
 	}
 
-	/* 32-byte Curve25519 key always encodes to 44 chars */
-	TEST_ASSERT(b64e_size(32) == 44U);
+	/* a key is 44 characters */
+	TEST_ASSERT(CHIPVPN_BASE64_LEN(CURVE25519_KEY_SIZE) == 44U);
+}
+
+static void test_base64_every_character(void) {
+	static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+	/* each six bits encode to their character */
+	for(unsigned int bits = 0; bits < 64; bits++) {
+		const uint8_t raw[3] = { (uint8_t)(bits << 2), 0, 0 };
+		char enc[5];
+
+		TEST_ASSERT(chipvpn_base64_encode(enc, sizeof(enc), raw, sizeof(raw)));
+		TEST_ASSERT(enc[0] == alphabet[bits] && strcmp(enc + 1, "AAA") == 0);
+	}
+
+	/* of all 256 byte values, only the 64 characters decode, each to its own six bits */
+	for(unsigned int c = 1; c < 256; c++) {
+		const char  text[5] = { (char)c, 'A', 'A', 'A', '\0' };
+		const char *at      = strchr(alphabet, (int)c);
+		uint8_t     dec[3]  = { 0xEE, 0xEE, 0xEE };
+
+		TEST_ASSERT(chipvpn_base64_decode(dec, sizeof(dec), text) == (at != NULL));
+		TEST_ASSERT(dec[0] == (at ? (uint8_t)((at - alphabet) << 2) : 0xEE));
+	}
+}
+
+static void test_base64_strict_decoding(void) {
+	static const struct {
+		const char *text;
+		size_t      size;
+	} wrong[] = {
+		{"Zm9",      2},   /* short */
+		{"Zm8=Zg",   3},
+		{"Zm9vYg",   4},   /* no padding */
+		{"Zm9vY===", 4},
+		{"Zm9v=",    3},   /* long */
+		{"Zg==Zm9v", 4},   /* padding in the middle */
+		{"Zm9!",     3},   /* not base64 characters */
+		{"Zm 9",     3},
+		{"Zm9\n",    3},
+		{"-_-_",     3},   /* the url-safe alphabet */
+		{"Zh==",     1},   /* bits set past the last byte, the same byte as Zg== */
+		{"Zm9=",     2},   /* the same two bytes as Zm8= */
+		{"Z===",     1},
+		{"====",     1},
+		{"Zm8=",     3},   /* padding where a byte belongs */
+		{"Zm9v",     2}    /* a byte where padding belongs */
+	};
+
+	for(size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+		uint8_t dec[8];
+		memset(dec, 0xEE, sizeof(dec));
+
+		/* refused, and dec left as it was */
+		TEST_ASSERT(!chipvpn_base64_decode(dec, wrong[i].size, wrong[i].text));
+		for(size_t k = 0; k < sizeof(dec); k++) {
+			TEST_ASSERT(dec[k] == 0xEE);
+		}
+	}
+
+	/* a key's 44 characters without the padding: the old decoder wrote 33 bytes into the 32 of the key */
+	char    key_b64[45];
+	uint8_t key[CURVE25519_KEY_SIZE];
+	memset(key_b64, 'A', 44);
+	key_b64[44] = '\0';
+	memset(key, 0xEE, sizeof(key));
+	TEST_ASSERT(!chipvpn_base64_decode(key, sizeof(key), key_b64));
+	for(size_t k = 0; k < sizeof(key); k++) {
+		TEST_ASSERT(key[k] == 0xEE);
+	}
+
+	/* the output has room for the NUL or nothing is encoded */
+	const uint8_t raw[CURVE25519_KEY_SIZE] = {0};
+	char          small[44];
+	char          fits[45];
+	TEST_ASSERT(!chipvpn_base64_encode(small, sizeof(small), raw, sizeof(raw)) && small[0] == '\0');
+	TEST_ASSERT(chipvpn_base64_encode(fits, sizeof(fits), raw, sizeof(raw)) && strlen(fits) == 44U);
 }
 
 static void test_util_crypto_primitives(void) {
@@ -362,7 +465,10 @@ int main(void) {
 	TEST_RUN(test_blake2s_rfc7693);
 	TEST_RUN(test_blake2s_hmac_and_noise_kdf);
 	TEST_RUN(test_curve25519_rfc7748);
-	TEST_RUN(test_base64_roundtrip);
+	TEST_RUN(test_base64_rfc4648_vectors);
+	TEST_RUN(test_base64_every_length_round_trips);
+	TEST_RUN(test_base64_every_character);
+	TEST_RUN(test_base64_strict_decoding);
 	TEST_RUN(test_util_crypto_primitives);
 	TEST_SUMMARY("test_crypto");
 	return 0;

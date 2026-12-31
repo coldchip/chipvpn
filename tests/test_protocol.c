@@ -155,9 +155,9 @@ static void test_config_command_device_peer_and_remove(void) {
 	memset(psk, 0x3C, sizeof(psk));
 
 	char dev_priv_b64[64] = {0}, peer_pub_b64[64] = {0}, psk_b64[64] = {0};
-	b64_encode(dev_priv, 32, (uint8_t *)dev_priv_b64);
-	b64_encode(peer_pub, 32, (uint8_t *)peer_pub_b64);
-	b64_encode(psk,      32, (uint8_t *)psk_b64);
+	chipvpn_base64_encode(dev_priv_b64, sizeof(dev_priv_b64), dev_priv, 32);
+	chipvpn_base64_encode(peer_pub_b64, sizeof(peer_pub_b64), peer_pub, 32);
+	chipvpn_base64_encode(psk_b64,      sizeof(psk_b64),      psk,      32);
 
 	char cfg[1024];
 	snprintf(cfg, sizeof(cfg),
@@ -214,10 +214,10 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 
 	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
 	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
-	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
-	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
-	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
-	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+	chipvpn_base64_encode(c_priv_b64, sizeof(c_priv_b64), c_priv, 32);
+	chipvpn_base64_encode(c_pub_b64,  sizeof(c_pub_b64),  c_pub,  32);
+	chipvpn_base64_encode(s_priv_b64, sizeof(s_priv_b64), s_priv, 32);
+	chipvpn_base64_encode(s_pub_b64,  sizeof(s_pub_b64),  s_pub,  32);
 
 	char cfg[1024];
 	snprintf(cfg, sizeof(cfg),
@@ -308,10 +308,10 @@ static void test_peer_timers_follow_the_packets(void) {
 
 	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
 	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
-	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
-	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
-	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
-	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+	chipvpn_base64_encode(c_priv_b64, sizeof(c_priv_b64), c_priv, 32);
+	chipvpn_base64_encode(c_pub_b64,  sizeof(c_pub_b64),  c_pub,  32);
+	chipvpn_base64_encode(s_priv_b64, sizeof(s_priv_b64), s_priv, 32);
+	chipvpn_base64_encode(s_pub_b64,  sizeof(s_pub_b64),  s_pub,  32);
 
 	char cfg[1024];
 	snprintf(cfg, sizeof(cfg),
@@ -409,10 +409,10 @@ static void test_tunnel_allowedips_and_firewall_drops(void) {
 
 	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
 	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
-	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
-	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
-	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
-	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+	chipvpn_base64_encode(c_priv_b64, sizeof(c_priv_b64), c_priv, 32);
+	chipvpn_base64_encode(c_pub_b64,  sizeof(c_pub_b64),  c_pub,  32);
+	chipvpn_base64_encode(s_priv_b64, sizeof(s_priv_b64), s_priv, 32);
+	chipvpn_base64_encode(s_pub_b64,  sizeof(s_pub_b64),  s_pub,  32);
 
 	/* Server only allows inner src 10.8.0.2/32 and inbound dst 10.8.0.1/32 */
 	char cfg[1024];
@@ -483,10 +483,10 @@ static void test_endpoint_roaming_and_tamper_protection(void) {
 
 	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
 	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
-	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
-	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
-	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
-	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+	chipvpn_base64_encode(c_priv_b64, sizeof(c_priv_b64), c_priv, 32);
+	chipvpn_base64_encode(c_pub_b64,  sizeof(c_pub_b64),  c_pub,  32);
+	chipvpn_base64_encode(s_priv_b64, sizeof(s_priv_b64), s_priv, 32);
+	chipvpn_base64_encode(s_pub_b64,  sizeof(s_pub_b64),  s_pub,  32);
 
 	char cfg[1024];
 	snprintf(cfg, sizeof(cfg),
@@ -556,10 +556,10 @@ static void test_dynamic_ipc_auth_and_replay(void) {
 
 	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0};
 	char s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
-	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
-	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
-	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
-	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+	chipvpn_base64_encode(c_priv_b64, sizeof(c_priv_b64), c_priv, 32);
+	chipvpn_base64_encode(c_pub_b64,  sizeof(c_pub_b64),  c_pub,  32);
+	chipvpn_base64_encode(s_priv_b64, sizeof(s_priv_b64), s_priv, 32);
+	chipvpn_base64_encode(s_pub_b64,  sizeof(s_pub_b64),  s_pub,  32);
 
 	char cfg[512];
 	snprintf(cfg, sizeof(cfg),
@@ -680,7 +680,7 @@ static void new_key(uint8_t *pub, char *b64) {
 	uint8_t priv[32];
 	TEST_ASSERT(chipvpn_noise_generate_keypair(pub, priv));
 	memset(b64, 0, 64);
-	b64_encode(pub, 32, (uint8_t *)b64);
+	chipvpn_base64_encode(b64, 64, pub, 32);
 }
 
 static void test_ephemeral_peer_expiry(void) {
