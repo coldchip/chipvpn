@@ -386,7 +386,7 @@ void chipvpn_noise_keyring_derive(chipvpn_noise_keyring_t *keyring, chipvpn_nois
 
 	uint8_t *k1 = initiator ? next->outbound.key : next->inbound.key;
 	uint8_t *k2 = initiator ? next->inbound.key  : next->outbound.key;
-	uint8_t empty[1] = {0};
+	const uint8_t empty[1] = {0};
 
 	chipvpn_noise_kdf2(k1, k2, handshake->chain_key, empty, 0);
 

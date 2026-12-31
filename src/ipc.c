@@ -19,20 +19,20 @@ static bool chipvpn_ipc_io_failed(ssize_t n) {
 	return n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR;
 }
 
-static size_t chipvpn_ipc_buf_used(const chipvpn_ipc_buf_t *b) {
+static size_t chipvpn_ipc_buf_used(chipvpn_ipc_buf_t *b) {
 	return b->w - b->r;
 }
 
-static size_t chipvpn_ipc_buf_free(const chipvpn_ipc_buf_t *b) {
+static size_t chipvpn_ipc_buf_free(chipvpn_ipc_buf_t *b) {
 	return sizeof(b->data) - chipvpn_ipc_buf_used(b);
 }
 
 /* the read and write regions run to the end of data, the rest wraps to the start */
-static char *chipvpn_ipc_buf_read_ptr(chipvpn_ipc_buf_t *b) {
+static const char *chipvpn_ipc_buf_read_ptr(chipvpn_ipc_buf_t *b) {
 	return b->data + (b->r & CHIPVPN_IPC_BUFFER_MASK);
 }
 
-static size_t chipvpn_ipc_buf_read_len(const chipvpn_ipc_buf_t *b) {
+static size_t chipvpn_ipc_buf_read_len(chipvpn_ipc_buf_t *b) {
 	return MIN(chipvpn_ipc_buf_used(b), sizeof(b->data) - (b->r & CHIPVPN_IPC_BUFFER_MASK));
 }
 
@@ -40,7 +40,7 @@ static char *chipvpn_ipc_buf_write_ptr(chipvpn_ipc_buf_t *b) {
 	return b->data + (b->w & CHIPVPN_IPC_BUFFER_MASK);
 }
 
-static size_t chipvpn_ipc_buf_write_len(const chipvpn_ipc_buf_t *b) {
+static size_t chipvpn_ipc_buf_write_len(chipvpn_ipc_buf_t *b) {
 	return MIN(chipvpn_ipc_buf_free(b), sizeof(b->data) - (b->w & CHIPVPN_IPC_BUFFER_MASK));
 }
 
@@ -116,7 +116,7 @@ static void chipvpn_ipc_connect(chipvpn_ipc_t *ipc) {
 	ipc->state = CHIPVPN_IPC_CONNECTING;
 }
 
-bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, const chipvpn_address_t *addr) {
+bool chipvpn_ipc_init(chipvpn_ipc_t *ipc, chipvpn_address_t *addr) {
 	memset(ipc, 0, sizeof(*ipc));
 	ipc->fd = -1;
 

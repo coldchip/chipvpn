@@ -95,13 +95,13 @@ static int ipc_connect_controller(chipvpn_ipc_t *ipc) {
 }
 
 /* Move queued UDP datagrams from sender->udp.tx_queue to receiver->udp.rx_queue */
-static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, const chipvpn_address_t *src_addr) {
+static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, chipvpn_address_t *src_addr) {
 	size_t moved = 0;
 	while(chipvpn_queue_pop_acquire(&sender->vpn.udp.tx_queue) && chipvpn_queue_push_acquire(&receiver->vpn.udp.rx_queue)) {
 		uint8_t buf[QUEUE_ENTRY_SIZE];
 		chipvpn_address_t dst_addr = {0};
 		size_t n = chipvpn_queue_pop(&sender->vpn.udp.tx_queue, buf, sizeof(buf), &dst_addr);
-		chipvpn_queue_push(&receiver->vpn.udp.rx_queue, buf, n, (chipvpn_address_t *)src_addr);
+		chipvpn_queue_push(&receiver->vpn.udp.rx_queue, buf, n, src_addr);
 		moved++;
 	}
 	return moved;

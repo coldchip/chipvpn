@@ -49,7 +49,7 @@ do { \
 char        *chipvpn_strdup(const char *s);
 char        *chipvpn_read_file(const char *file);
 char        *chipvpn_sgets(char *buf, int n, const char **str);
-char        *chipvpn_format_bytes(uint64_t bytes);
+const char  *chipvpn_format_bytes(uint64_t bytes);
 bool         chipvpn_secure_random(uint8_t *buf, int size);
 bool         chipvpn_run_command(const char *command);
 uint64_t     chipvpn_get_monotime();

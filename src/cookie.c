@@ -124,7 +124,7 @@ void chipvpn_cookie_add_macs(chipvpn_peer_t *peer, void *packet, size_t size) {
 	uint8_t *mac2 = (uint8_t*)packet + size - POLY1305_MAC_SIZE;
 
 	/* get the cookie (if exists) */
-	uint8_t *cookie = COOKIE_FRESH(&peer->cookie) ? peer->cookie.value : NULL;
+	const uint8_t *cookie = COOKIE_FRESH(&peer->cookie) ? peer->cookie.value : NULL;
 
 	/* mac1 & mac2, mac2 only if we hold a fresh cookie from the peer */
 	chipvpn_cookie_compute_mac1(packet, size - 2 * POLY1305_MAC_SIZE, mac1, peer->config.static_public);

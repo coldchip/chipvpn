@@ -36,12 +36,12 @@ bool chipvpn_crypto_chacha20_poly1305_encrypt(const uint8_t *key, uint8_t *data,
 	poly1305_init(&poly1305_ctx, (unsigned char*)&block0);
 
 	// Update poly1305 with aad
-	poly1305_update(&poly1305_ctx, (unsigned char*)aad, aad_size);
-	poly1305_update(&poly1305_ctx, (unsigned char*)pad0, (0x10 - aad_size) & 0xf);
+	poly1305_update(&poly1305_ctx, (const unsigned char*)aad, aad_size);
+	poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - aad_size) & 0xf);
 
 	// Update poly1305 with data
 	poly1305_update(&poly1305_ctx, (unsigned char*)data, data_size);
-	poly1305_update(&poly1305_ctx, (unsigned char*)pad0, (0x10 - data_size) & 0xf);
+	poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - data_size) & 0xf);
 
 	// Update poly1305 with size
 	uint64_t aad_size_64  = htole64((uint64_t)aad_size);
@@ -80,12 +80,12 @@ bool chipvpn_crypto_chacha20_poly1305_decrypt(const uint8_t *key, uint8_t *data,
 	poly1305_init(&poly1305_ctx, (unsigned char*)&block0);
 
 	// Update poly1305 with aad
-	poly1305_update(&poly1305_ctx, (unsigned char*)aad, aad_size);
-	poly1305_update(&poly1305_ctx, (unsigned char*)pad0, (0x10 - aad_size) & 0xf);
+	poly1305_update(&poly1305_ctx, (const unsigned char*)aad, aad_size);
+	poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - aad_size) & 0xf);
 
 	// Update poly1305 with data
 	poly1305_update(&poly1305_ctx, (unsigned char*)data, data_size);
-	poly1305_update(&poly1305_ctx, (unsigned char*)pad0, (0x10 - data_size) & 0xf);
+	poly1305_update(&poly1305_ctx, (const unsigned char*)pad0, (0x10 - data_size) & 0xf);
 
 	// Update poly1305 with size
 	uint64_t aad_size_64  = htole64((uint64_t)aad_size);

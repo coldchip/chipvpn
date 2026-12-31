@@ -23,7 +23,7 @@ bool chipvpn_ratelimit_init(chipvpn_ratelimit_t *ratelimit) {
 }
 
 /* ipv6 sources are limited per /64, so one host can't escape by changing addresses */
-static uint64_t chipvpn_ratelimit_source(const chipvpn_address_t *addr) {
+static uint64_t chipvpn_ratelimit_source(chipvpn_address_t *addr) {
 	uint64_t source = 0;
 
 	if(addr->type == CHIPVPN_ADDRESS_IPV6) {
@@ -63,7 +63,7 @@ static uint64_t chipvpn_ratelimit_refill(chipvpn_ratelimit_entry_t *entry, uint6
 	return entry->tokens;
 }
 
-bool chipvpn_ratelimit_match(chipvpn_ratelimit_t *ratelimit, const chipvpn_address_t *addr) {
+bool chipvpn_ratelimit_match(chipvpn_ratelimit_t *ratelimit, chipvpn_address_t *addr) {
 	if(addr->type != CHIPVPN_ADDRESS_IPV4 && addr->type != CHIPVPN_ADDRESS_IPV6) {
 		return false;
 	}

@@ -16,7 +16,7 @@
 #include "queue.h"
 #include "trie.h"
 
-bool chipvpn_init(chipvpn_t *vpn, const chipvpn_address_t *endpoint) {
+bool chipvpn_init(chipvpn_t *vpn, chipvpn_address_t *endpoint) {
 	/* update cached time */
 	chipvpn_update_tick();
 	/* init vpn device */
@@ -195,7 +195,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	uint64_t               counter      = le64toh(header->counter);
 	uint8_t               *payload      = header->payload;
 	size_t                 payload_size = CHACHA20_POLY1305_DEC_LEN(size - sizeof(*header));
-	uint8_t               *mac          = buffer + CHACHA20_POLY1305_DEC_LEN(size);
+	const uint8_t         *mac          = buffer + CHACHA20_POLY1305_DEC_LEN(size);
 
 	chipvpn_noise_session_t *session = NULL;
 

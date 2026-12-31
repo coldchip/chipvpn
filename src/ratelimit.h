@@ -33,7 +33,7 @@ typedef struct {
 } chipvpn_ratelimit_t;
 
 bool       chipvpn_ratelimit_init(chipvpn_ratelimit_t *ratelimit);
-bool       chipvpn_ratelimit_match(chipvpn_ratelimit_t *ratelimit, const chipvpn_address_t *addr);
+bool       chipvpn_ratelimit_match(chipvpn_ratelimit_t *ratelimit, chipvpn_address_t *addr);
 void       chipvpn_ratelimit_cleanup(chipvpn_ratelimit_t *ratelimit);
 
 #ifdef __cplusplus

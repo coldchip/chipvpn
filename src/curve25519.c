@@ -454,7 +454,7 @@ static s32 s32_gte(s32 a, s32 b) {
  * little-endian, 32-byte array.
  *
  * On entry: |input_limbs[i]| < 2^26 */
-static void fcontract(u8 *output, limb *input_limbs) {
+static void fcontract(u8 *output, const limb *input_limbs) {
 	int i;
 	int j;
 	s32 input[10];

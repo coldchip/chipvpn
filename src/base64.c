@@ -12,7 +12,7 @@
 #include "base64.h"
 
 //Base64 char table - used internally for encoding
-static unsigned char b64_chr[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static const unsigned char b64_chr[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 unsigned int b64_int(unsigned int ch) {
 	// ASCII to base64_int

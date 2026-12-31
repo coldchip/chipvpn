@@ -48,8 +48,8 @@ static void test_chacha20_rfc8439(void) {
 }
 
 static void test_chacha20_streaming_chunks(void) {
-	uint8_t key[32] = {0x11, 0x22, 0x33, 0x44};
-	uint8_t nonce[12] = {0x99, 0x88, 0x77};
+	const uint8_t key[32] = {0x11, 0x22, 0x33, 0x44};
+	const uint8_t nonce[12] = {0x99, 0x88, 0x77};
 	uint8_t oneshot[330];
 	uint8_t chunked[330];
 
@@ -127,7 +127,7 @@ static void test_hchacha20_vector(void) {
 }
 
 static void test_chacha20_poly1305_aead(void) {
-	uint8_t key[32] = {0x42, 0x90, 0xbc, 0xb1, 0x54, 0x17, 0x35, 0x31};
+	const uint8_t key[32] = {0x42, 0x90, 0xbc, 0xb1, 0x54, 0x17, 0x35, 0x31};
 	uint8_t aad[12] = {0x50, 0x51, 0x52, 0x53, 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7};
 	static const char msg[] = "WireGuard transport AEAD test payload";
 	uint8_t buf[sizeof(msg) - 1];
@@ -159,7 +159,7 @@ static void test_chacha20_poly1305_aead(void) {
 
 static void test_chacha20_poly1305_empty_keepalive(void) {
 	/* WireGuard Type 4 keepalive uses 0-byte plaintext and 0-byte AAD */
-	uint8_t key[32] = {0xAA, 0xBB, 0xCC};
+	const uint8_t key[32] = {0xAA, 0xBB, 0xCC};
 	uint8_t empty[1] = {0};
 	uint8_t mac[POLY1305_MAC_SIZE];
 
@@ -239,7 +239,7 @@ static void test_blake2s_rfc7693(void) {
 	for(size_t i = 0; i < sizeof(data); i++) {
 		data[i] = (uint8_t)i;
 	}
-	uint8_t key[32] = {1, 2, 3, 4, 5};
+	const uint8_t key[32] = {1, 2, 3, 4, 5};
 	uint8_t tag1[16], tag2[16];
 	blake2s_ctx_t ctx;
 	TEST_ASSERT(blake2s(tag1, sizeof(tag1), key, sizeof(key), data, sizeof(data)) == 0);
@@ -252,8 +252,8 @@ static void test_blake2s_rfc7693(void) {
 }
 
 static void test_blake2s_hmac_and_noise_kdf(void) {
-	uint8_t ck[32] = {0x07, 0x08, 0x09};
-	uint8_t in[32] = {0xAA, 0xBB, 0xCC};
+	const uint8_t ck[32] = {0x07, 0x08, 0x09};
+	const uint8_t in[32] = {0xAA, 0xBB, 0xCC};
 	uint8_t t1[32], t2[32], t3[32], t1_again[32];
 
 	chipvpn_noise_kdf3(t1, t2, t3, ck, in, sizeof(in));
