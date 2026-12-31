@@ -92,16 +92,11 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 				continue;
 			}
 
-			chipvpn_queue_entry_t *entry = chipvpn_queue_push_acquire(&vpn->udp.rx_queue);
-			if(!entry) {
-				LOG_WARN("udp rx queue full, dropping replayed auth");
-				continue;
+			/* the initiation takes its turn with the other handshakes, the packed address is copied out first */
+			chipvpn_address_t address = payload.address;
+			if(!chipvpn_handshake_queue_push(&vpn->device.handshake_queue, &payload.packet, sizeof(payload.packet), &address)) {
+				LOG_WARN("handshake queue full, dropping replayed auth");
 			}
-
-			entry->address = payload.address;
-			entry->size    = sizeof(payload.packet);
-			memcpy(entry->buffer, &payload.packet, sizeof(payload.packet));
-			chipvpn_queue_push_commit(&vpn->udp.rx_queue);
 			continue;
 		}
 

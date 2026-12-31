@@ -15,6 +15,7 @@ LIB_SOURCES = \
 	src/cookie.c \
 	src/curve25519.c \
 	src/device.c \
+	src/handshake.c \
 	src/trie.c \
 	src/hashtable.c \
 	src/timer.c \

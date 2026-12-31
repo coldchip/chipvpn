@@ -358,24 +358,48 @@ static void test_ratelimit_spoof_and_drain(void) {
 	fixture_cleanup(&fx);
 }
 
-static void test_overload_detector_and_session_timers(void) {
-	mock_tick += 5000ULL;
+static void test_handshake_queue_load_and_session_timers(void) {
+	chipvpn_handshake_queue_t queue;
+	TEST_ASSERT(chipvpn_handshake_queue_init(&queue));
 
-	/* up to CHIPVPN_OVERLOAD_RATE handshakes in a 1s window are not overloaded */
-	for(uint32_t i = 0; i < CHIPVPN_OVERLOAD_RATE; i++) {
-		TEST_ASSERT(!chipvpn_cookie_count_handshake());
+	chipvpn_packet_auth_t auth = { .type = CHIPVPN_PACKET_AUTH };
+	chipvpn_address_t from = {0};
+	TEST_ASSERT(chipvpn_address_set_ip(&from, "198.51.100.2"));
+
+	/* not under load while fewer than 1/8 of the queue wait, however fast they came */
+	for(uint32_t i = 0; i + 1 < CHIPVPN_HANDSHAKE_LOAD_SIZE; i++) {
+		TEST_ASSERT(chipvpn_handshake_queue_push(&queue, &auth, sizeof(auth), &from));
 	}
+	TEST_ASSERT(!chipvpn_handshake_queue_under_load(&queue));
 
-	/* the handshake that exceeds the rate trips overload */
-	TEST_ASSERT(chipvpn_cookie_count_handshake());
+	/* under load from 1/8 */
+	TEST_ASSERT(chipvpn_handshake_queue_push(&queue, &auth, sizeof(auth), &from));
+	TEST_ASSERT(chipvpn_handshake_queue_under_load(&queue));
 
-	/* still overloaded within CHIPVPN_OVERLOAD_TIMEOUT */
-	mock_tick += 500ULL;
-	TEST_ASSERT(chipvpn_cookie_count_handshake());
+	/* and for CHIPVPN_HANDSHAKE_LOAD_TIMEOUT after the queue drained */
+	while(chipvpn_handshake_queue_front(&queue)) {
+		chipvpn_handshake_queue_pop(&queue);
+	}
+	mock_tick += CHIPVPN_HANDSHAKE_LOAD_TIMEOUT - 1ULL;
+	TEST_ASSERT(chipvpn_handshake_queue_under_load(&queue));
+	mock_tick += 1ULL;
+	TEST_ASSERT(!chipvpn_handshake_queue_under_load(&queue));
 
-	/* the rate has been normal for CHIPVPN_OVERLOAD_TIMEOUT, so overload clears */
-	mock_tick += CHIPVPN_OVERLOAD_TIMEOUT;
-	TEST_ASSERT(!chipvpn_cookie_count_handshake());
+	/* nothing larger than a handshake, oldest first, and full at CHIPVPN_HANDSHAKE_QUEUE_SIZE */
+	uint8_t big[sizeof(auth) + 1] = {0};
+	TEST_ASSERT(!chipvpn_handshake_queue_push(&queue, big, sizeof(big), &from));
+	for(uint32_t i = 0; i < CHIPVPN_HANDSHAKE_QUEUE_SIZE; i++) {
+		auth.sender_index = i;
+		TEST_ASSERT(chipvpn_handshake_queue_push(&queue, &auth, sizeof(auth), &from));
+	}
+	TEST_ASSERT(!chipvpn_handshake_queue_push(&queue, &auth, sizeof(auth), &from));
+	for(uint32_t i = 0; i < CHIPVPN_HANDSHAKE_QUEUE_SIZE; i++) {
+		chipvpn_handshake_entry_t *entry = chipvpn_handshake_queue_front(&queue);
+		TEST_ASSERT(entry && entry->size == sizeof(auth) && ((chipvpn_packet_auth_t *)entry->packet)->sender_index == i);
+		chipvpn_handshake_queue_pop(&queue);
+	}
+	TEST_ASSERT(chipvpn_handshake_queue_front(&queue) == NULL);
+	chipvpn_handshake_queue_cleanup(&queue);
 
 	chipvpn_peer_t *peer = chipvpn_peer_create();
 	peer->keyring.curr.last_created = mock_tick;
@@ -672,7 +696,7 @@ int main(void) {
 	TEST_RUN(test_ipv6_cookie_binding);
 	TEST_RUN(test_bidirectional_auth_reply_cookie_and_expiry);
 	TEST_RUN(test_ratelimit_spoof_and_drain);
-	TEST_RUN(test_overload_detector_and_session_timers);
+	TEST_RUN(test_handshake_queue_load_and_session_timers);
 	TEST_RUN(test_session_rotation_prev_current_next);
 	TEST_RUN(test_simultaneous_initiation_glare);
 	TEST_RUN(test_device_index_generation_and_lookups);

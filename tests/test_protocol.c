@@ -31,6 +31,7 @@ static void node_init(userspace_node_t *n) {
 	TEST_ASSERT(chipvpn_queue_init(&n->vpn.device.tx_queue, 4));
 	TEST_ASSERT(chipvpn_queue_init(&n->vpn.device.rx_queue, 4));
 	TEST_ASSERT(chipvpn_ratelimit_init(&n->vpn.device.ratelimit));
+	TEST_ASSERT(chipvpn_handshake_queue_init(&n->vpn.device.handshake_queue));
 
 	TEST_ASSERT(chipvpn_udp_init(&n->vpn.udp));
 
@@ -46,6 +47,7 @@ static void node_cleanup(userspace_node_t *n) {
 	chipvpn_queue_cleanup(&n->vpn.device.tx_queue);
 	chipvpn_queue_cleanup(&n->vpn.device.rx_queue);
 	chipvpn_ratelimit_cleanup(&n->vpn.device.ratelimit);
+	chipvpn_handshake_queue_cleanup(&n->vpn.device.handshake_queue);
 	close(n->vpn.device.fd);
 
 	chipvpn_udp_cleanup(&n->vpn.udp);
@@ -870,6 +872,153 @@ static void test_real_udp_and_ipc_sockets(void) {
 	close(ctl);
 }
 
+/* pops everything a node queued to send, counting the packets of one type */
+static size_t drain_udp(userspace_node_t *n, uint8_t type, size_t *of_type) {
+	size_t total = 0;
+	uint8_t buf[QUEUE_ENTRY_SIZE];
+	*of_type = 0;
+	while(chipvpn_queue_pop_acquire(&n->vpn.udp.tx_queue)) {
+		if(chipvpn_queue_pop(&n->vpn.udp.tx_queue, buf, sizeof(buf), NULL) > 0 && buf[0] == type) {
+			(*of_type)++;
+		}
+		total++;
+	}
+	return total;
+}
+
+static void test_handshakes_wait_their_turn_and_load_brings_cookies(void) {
+	userspace_node_t client, server;
+	node_init(&client);
+	node_init(&server);
+
+	uint8_t c_priv[32], c_pub[32], s_priv[32], s_pub[32];
+	TEST_ASSERT(chipvpn_noise_generate_keypair(c_pub, c_priv));
+	TEST_ASSERT(chipvpn_noise_generate_keypair(s_pub, s_priv));
+	char c_priv_b64[64] = {0}, c_pub_b64[64] = {0}, s_priv_b64[64] = {0}, s_pub_b64[64] = {0};
+	b64_encode(c_priv, 32, (uint8_t *)c_priv_b64);
+	b64_encode(c_pub,  32, (uint8_t *)c_pub_b64);
+	b64_encode(s_priv, 32, (uint8_t *)s_priv_b64);
+	b64_encode(s_pub,  32, (uint8_t *)s_pub_b64);
+
+	char cfg[1024];
+	snprintf(cfg, sizeof(cfg), "section:device\nprivate:%s\nsection:peer\npublic:%s\naddress:127.0.0.1:51820\n"
+		"allow:10.8.0.1/32\ninbound:0.0.0.0/0\noutbound:0.0.0.0/0\n", c_priv_b64, s_pub_b64);
+	chipvpn_config_command(&client.vpn, cfg);
+	snprintf(cfg, sizeof(cfg), "section:device\nprivate:%s\nsection:peer\npublic:%s\n"
+		"allow:10.8.0.2/32\ninbound:0.0.0.0/0\noutbound:0.0.0.0/0\n", s_priv_b64, c_pub_b64);
+	chipvpn_config_command(&server.vpn, cfg);
+
+	chipvpn_address_t c_addr = {0}, s_addr = {0};
+	chipvpn_address_set_ip(&c_addr, "127.0.0.1"); c_addr.port = 40001;
+	chipvpn_address_set_ip(&s_addr, "127.0.0.1"); s_addr.port = 51820;
+	chipvpn_peer_t *p_on_c = (chipvpn_peer_t *)chipvpn_list_front(&client.vpn.device.peers);
+	chipvpn_handshake_queue_t *queue = &server.vpn.device.handshake_queue;
+	size_t of_type;
+
+	/* a session, the server's handshake answered at once while nothing else waits */
+	TEST_ASSERT(chipvpn_peer_send_auth(p_on_c, &client.vpn.device, &client.vpn.udp, &s_addr));
+	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(queue->size == 0);
+	TEST_ASSERT(shuttle_udp(&server, &client, &s_addr) == 1);
+	chipvpn_service(&client.vpn);
+	TEST_ASSERT(chipvpn_noise_session_active(&p_on_c->keyring.curr));
+	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
+	chipvpn_service(&server.vpn);
+
+	/* three initiations, then a data packet: the data goes through, the handshakes wait and take one pass each.
+	 * timestamps count in steps of about 16 ms, so only the first of the three is newer than the session's */
+	usleep(20000);
+	for(int i = 0; i < 3; i++) {
+		TEST_ASSERT(chipvpn_peer_send_auth(p_on_c, &client.vpn.device, &client.vpn.udp, &s_addr));
+	}
+	uint8_t ip[128], out[128];
+	size_t ip_len = build_ipv4_pkt(ip, "10.8.0.2", "10.8.0.1", "not-behind-the-handshakes");
+	chipvpn_queue_push(&client.vpn.device.rx_queue, ip, ip_len, NULL);
+	chipvpn_service(&client.vpn);
+	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 4);
+
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(chipvpn_queue_pop(&server.vpn.device.tx_queue, out, sizeof(out), NULL) == ip_len && memcmp(ip, out, ip_len) == 0);
+	TEST_ASSERT(queue->size == 2);
+	TEST_ASSERT(drain_udp(&server, CHIPVPN_PACKET_AUTH_REPLY, &of_type) == 1 && of_type == 1);
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(queue->size == 1);
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(queue->size == 0);
+	drain_udp(&server, CHIPVPN_PACKET_AUTH_REPLY, &of_type);
+
+	/* with the tunnel's queue full, a handshake is still answered, and the data behind it waits for room */
+	while(chipvpn_queue_push_acquire(&server.vpn.device.tx_queue)) {
+		chipvpn_queue_push(&server.vpn.device.tx_queue, ip, ip_len, NULL);
+	}
+	usleep(20000);
+	TEST_ASSERT(chipvpn_peer_send_auth(p_on_c, &client.vpn.device, &client.vpn.udp, &s_addr));
+	chipvpn_queue_push(&client.vpn.device.rx_queue, ip, ip_len, NULL);
+	chipvpn_service(&client.vpn);
+	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 2);
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(server.vpn.udp.rx_queue.size == 1);
+	TEST_ASSERT(drain_udp(&server, CHIPVPN_PACKET_AUTH_REPLY, &of_type) == 1 && of_type == 1);
+	while(chipvpn_queue_pop_acquire(&server.vpn.device.tx_queue)) {
+		chipvpn_queue_pop(&server.vpn.device.tx_queue, out, sizeof(out), NULL);
+	}
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(server.vpn.udp.rx_queue.size == 0);
+	TEST_ASSERT(chipvpn_queue_pop(&server.vpn.device.tx_queue, out, sizeof(out), NULL) == ip_len && memcmp(ip, out, ip_len) == 0);
+
+	/* 1/8 of the queue waiting puts the server under load: no diffie-hellman, a cookie reply each, and they are
+	 * taken as fast as the udp tx queue drains */
+	TEST_ASSERT(chipvpn_peer_send_auth(p_on_c, &client.vpn.device, &client.vpn.udp, &s_addr));
+	chipvpn_packet_auth_t auth;
+	TEST_ASSERT(chipvpn_queue_pop(&client.vpn.udp.tx_queue, &auth, sizeof(auth), NULL) == sizeof(auth));
+	for(uint32_t i = 0; i < CHIPVPN_HANDSHAKE_LOAD_SIZE; i++) {
+		TEST_ASSERT(chipvpn_handshake_queue_push(queue, &auth, sizeof(auth), &c_addr));
+	}
+	size_t cookies = 0, sent = 0;
+	for(int round = 0; queue->size > 0 && round < 100; round++) {
+		chipvpn_service(&server.vpn);
+		if(round == 0) {
+			TEST_ASSERT(queue->size == CHIPVPN_HANDSHAKE_LOAD_SIZE - server.vpn.udp.tx_queue.total_size);
+		}
+		chipvpn_address_t to;
+		chipvpn_packet_cookie_t cookie;
+		while(chipvpn_queue_pop_acquire(&server.vpn.udp.tx_queue)) {
+			size_t n = chipvpn_queue_pop(&server.vpn.udp.tx_queue, &cookie, sizeof(cookie), &to);
+			cookies += n == sizeof(cookie) && cookie.type == CHIPVPN_PACKET_COOKIE;
+			sent++;
+			/* the last one goes to the client */
+			if(queue->size == 0 && !chipvpn_queue_pop_acquire(&server.vpn.udp.tx_queue)) {
+				TEST_ASSERT(chipvpn_queue_push(&client.vpn.udp.rx_queue, &cookie, n, &s_addr) == n);
+			}
+		}
+	}
+	TEST_ASSERT(queue->size == 0);
+	TEST_ASSERT(sent == CHIPVPN_HANDSHAKE_LOAD_SIZE && cookies == CHIPVPN_HANDSHAKE_LOAD_SIZE);
+
+	/* still under load after the queue drained: the client's retry with the cookie gets its handshake */
+	chipvpn_service(&client.vpn);
+	TEST_ASSERT(!p_on_c->cookie.has_mac1);
+	usleep(20000);
+	TEST_ASSERT(chipvpn_peer_send_auth(p_on_c, &client.vpn.device, &client.vpn.udp, &s_addr));
+	TEST_ASSERT(shuttle_udp(&client, &server, &c_addr) == 1);
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(drain_udp(&server, CHIPVPN_PACKET_AUTH_REPLY, &of_type) == 1 && of_type == 1);
+
+	/* and once CHIPVPN_HANDSHAKE_LOAD_TIMEOUT has passed, an initiation without a cookie is answered too */
+	queue->last_under_load -= CHIPVPN_HANDSHAKE_LOAD_TIMEOUT;
+	usleep(20000);
+	TEST_ASSERT(chipvpn_peer_send_auth(p_on_c, &client.vpn.device, &client.vpn.udp, &s_addr));
+	TEST_ASSERT(chipvpn_queue_pop(&client.vpn.udp.tx_queue, &auth, sizeof(auth), NULL) == sizeof(auth));
+	memset(auth.mac2, 0, sizeof(auth.mac2));
+	TEST_ASSERT(chipvpn_handshake_queue_push(queue, &auth, sizeof(auth), &c_addr));
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(drain_udp(&server, CHIPVPN_PACKET_AUTH_REPLY, &of_type) == 1 && of_type == 1);
+
+	node_cleanup(&client);
+	node_cleanup(&server);
+}
+
 int main(void) {
 	TEST_RUN(test_config_command_device_peer_and_remove);
 	TEST_RUN(test_end_to_end_tunnel_ipv4_and_ipv6);
@@ -882,6 +1031,7 @@ int main(void) {
 	TEST_RUN(test_ipc_key_commands);
 	TEST_RUN(test_config_lines_take_effect_as_they_arrive);
 	TEST_RUN(test_real_udp_and_ipc_sockets);
+	TEST_RUN(test_handshakes_wait_their_turn_and_load_brings_cookies);
 	TEST_SUMMARY("test_protocol");
 	return 0;
 }

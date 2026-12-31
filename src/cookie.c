@@ -9,27 +9,6 @@
 #include "blake2s.h"
 #include "chacha20poly1305.h"
 
-/* handshake load vars, used to decide when to demand cookies */
-static uint64_t chipvpn_overload_window     = 0ULL;
-static uint32_t chipvpn_overload_handshakes = 0U;
-static uint64_t chipvpn_overload_last       = 0ULL;
-
-bool chipvpn_cookie_count_handshake() {
-	/* count how many handshakes in 1 second windows */
-	if(GTEQ(chipvpn_get_tick(), chipvpn_overload_window + 1000ULL)) {
-		chipvpn_overload_window     = chipvpn_get_tick();
-		chipvpn_overload_handshakes = 0U;
-	}
-
-	/* too many handshakes this window */
-	if(++chipvpn_overload_handshakes > CHIPVPN_OVERLOAD_RATE) {
-		chipvpn_overload_last = chipvpn_get_tick();
-	}
-
-	/* stay overloaded until the rate has been normal for CHIPVPN_OVERLOAD_TIMEOUT */
-	return LT(chipvpn_get_tick(), chipvpn_overload_last + CHIPVPN_OVERLOAD_TIMEOUT);
-}
-
 bool chipvpn_cookie_compute(chipvpn_device_t *device, uint8_t *cookie, chipvpn_address_t *address) {
 	blake2s_ctx ctx;
 
@@ -136,19 +115,18 @@ void chipvpn_cookie_add_macs(chipvpn_peer_t *peer, void *packet, size_t size) {
 	peer->cookie.has_mac1 = true;
 }
 
-/* check mac fields and maybe ratelimit, before any handshake crypto is done */
-int chipvpn_cookie_validate_packet(chipvpn_device_t *device, const void *packet, size_t size, chipvpn_address_t *address) {
+/* check mac fields, and under load the cookie and the rate limit, before any handshake crypto is done */
+int chipvpn_cookie_validate_packet(chipvpn_device_t *device, const void *packet, size_t size, chipvpn_address_t *address, bool under_load) {
 	/* drop anything that wasn't made with our public key */
 	if(!chipvpn_cookie_check_mac1(device, packet, size)) {
 		return CHIPVPN_COOKIE_ERR_MAC;
 	}
 
-	/* only count mac1-valid handshakes towards overload, so spoofed junk can't trip it */
-	if(!chipvpn_cookie_count_handshake()) {
+	if(!under_load) {
 		return CHIPVPN_COOKIE_OK;
 	}
 
-	/* overloaded, demand a cookie, which proves the source can receive at its address */
+	/* under load, demand a cookie, which proves the source can receive at its address */
 	if(!chipvpn_cookie_check_mac2(device, packet, size, address)) {
 		return CHIPVPN_COOKIE_REQUIRED;
 	}
