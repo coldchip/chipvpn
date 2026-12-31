@@ -33,9 +33,9 @@ typedef struct {
 	chipvpn_trie_node_t *root6;
 } chipvpn_trie_t;
 
-bool        chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value, chipvpn_trie_node_t **owned);
+bool        chipvpn_trie_insert(chipvpn_trie_t *trie, chipvpn_address_t *network, void *value, chipvpn_trie_node_t **owned);
 void        chipvpn_trie_remove(chipvpn_trie_t *trie, chipvpn_trie_node_t **owned);
-void       *chipvpn_trie_lookup(chipvpn_trie_t *trie, const chipvpn_address_t *address);
+void       *chipvpn_trie_lookup(chipvpn_trie_t *trie, chipvpn_address_t *address);
 void        chipvpn_trie_cleanup(chipvpn_trie_t *trie);
 
 #ifdef __cplusplus

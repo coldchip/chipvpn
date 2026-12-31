@@ -5,7 +5,7 @@
 #include "util.h"
 
 /* the address as a key, and the root of its family, or NULL for an address without one */
-static chipvpn_trie_node_t **chipvpn_trie_root(chipvpn_trie_t *trie, const chipvpn_address_t *address, uint64_t *key, uint8_t *bits) {
+static chipvpn_trie_node_t **chipvpn_trie_root(chipvpn_trie_t *trie, chipvpn_address_t *address, uint64_t *key, uint8_t *bits) {
 	if(address->type == CHIPVPN_ADDRESS_IPV4) {
 		key[0] = (uint64_t)be32toh(address->ipv4) << 32;
 		key[1] = 0;
@@ -43,7 +43,7 @@ static inline uint8_t chipvpn_trie_common(const uint64_t *a, const uint64_t *b) 
 }
 
 /* whether the network of node contains key */
-static inline bool chipvpn_trie_match(const chipvpn_trie_node_t *node, const uint64_t *key) {
+static inline bool chipvpn_trie_match(chipvpn_trie_node_t *node, const uint64_t *key) {
 	return chipvpn_trie_common(node->key, key) >= node->prefix;
 }
 
@@ -70,7 +70,7 @@ static void chipvpn_trie_own(chipvpn_trie_node_t *node, chipvpn_trie_node_t **ow
 }
 
 /* owned collects the networks value ends up owning, for chipvpn_trie_remove(), NULL when the trie is only ever freed whole */
-bool chipvpn_trie_insert(chipvpn_trie_t *trie, const chipvpn_address_t *network, void *value, chipvpn_trie_node_t **owned) {
+bool chipvpn_trie_insert(chipvpn_trie_t *trie, chipvpn_address_t *network, void *value, chipvpn_trie_node_t **owned) {
 	uint64_t key[2];
 	uint8_t  bits;
 
@@ -166,7 +166,7 @@ void chipvpn_trie_remove(chipvpn_trie_t *trie, chipvpn_trie_node_t **owned) {
 	}
 }
 
-void *chipvpn_trie_lookup(chipvpn_trie_t *trie, const chipvpn_address_t *address) {
+void *chipvpn_trie_lookup(chipvpn_trie_t *trie, chipvpn_address_t *address) {
 	uint64_t key[2];
 	uint8_t  bits;
 
