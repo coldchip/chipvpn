@@ -11,6 +11,7 @@ extern "C"
 
 #define BLAKE2S_BLOCK_SIZE 64U
 #define BLAKE2S_HASH_SIZE  32U
+#define BLAKE2S_MAC_SIZE   16U
 
 // state context
 typedef struct {

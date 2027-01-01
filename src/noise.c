@@ -50,7 +50,7 @@ bool chipvpn_noise_encrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key,
 	if(size > 0) {
 		chipvpn_blake2s_update(&ctx, data, size);
 	}
-	chipvpn_blake2s_update(&ctx, mac, POLY1305_MAC_SIZE);
+	chipvpn_blake2s_update(&ctx, mac, BLAKE2S_MAC_SIZE);
 	chipvpn_blake2s_final(&ctx, hash_key);
 
 	return true;
@@ -64,7 +64,7 @@ bool chipvpn_noise_decrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key,
 	if(size > 0) {
 		chipvpn_blake2s_update(&ctx, data, size);
 	}
-	chipvpn_blake2s_update(&ctx, mac, POLY1305_MAC_SIZE);
+	chipvpn_blake2s_update(&ctx, mac, BLAKE2S_MAC_SIZE);
 
 	if(!chipvpn_crypto_chacha20_poly1305_decrypt(cipher_key, data, size, 0, hash_key, BLAKE2S_HASH_SIZE, mac)) {
 		return false;

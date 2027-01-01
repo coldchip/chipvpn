@@ -61,8 +61,8 @@ typedef struct __attribute__((__packed__)) {
 	uint8_t static_public_mac[POLY1305_MAC_SIZE];
 	uint8_t timestamp[TAI64N_SIZE];
 	uint8_t timestamp_mac[POLY1305_MAC_SIZE];
-	uint8_t mac1[POLY1305_MAC_SIZE];
-	uint8_t mac2[POLY1305_MAC_SIZE];
+	uint8_t mac1[BLAKE2S_MAC_SIZE];
+	uint8_t mac2[BLAKE2S_MAC_SIZE];
 } chipvpn_packet_auth_t;
 
 typedef struct __attribute__((__packed__)) {
@@ -72,8 +72,8 @@ typedef struct __attribute__((__packed__)) {
 	uint32_t receiver_index;
 	uint8_t ephemeral_public[CURVE25519_KEY_SIZE];
 	uint8_t empty_mac[POLY1305_MAC_SIZE];
-	uint8_t mac1[POLY1305_MAC_SIZE];
-	uint8_t mac2[POLY1305_MAC_SIZE];
+	uint8_t mac1[BLAKE2S_MAC_SIZE];
+	uint8_t mac2[BLAKE2S_MAC_SIZE];
 } chipvpn_packet_auth_reply_t;
 
 typedef struct __attribute__((__packed__)) {
