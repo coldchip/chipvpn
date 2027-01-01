@@ -54,7 +54,7 @@ void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	st->final = 0;
 }
 
-static void poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, size_t bytes) {
+static void chipvpn_poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, size_t bytes) {
 	const uint32_t hibit = (st->final) ? 0 : ((uint32_t)1 << 24); /* 1 << 128 */
 	uint32_t r0, r1, r2, r3, r4;
 	uint32_t s1, s2, s3, s4;
@@ -129,7 +129,7 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t *mac
 			st->buffer[i] = 0;
 		}
 		st->final = 1;
-		poly1305_blocks(st, st->buffer, poly1305_block_size);
+		chipvpn_poly1305_blocks(st, st->buffer, poly1305_block_size);
 	}
 
 	/* fully carry h */

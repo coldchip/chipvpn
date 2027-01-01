@@ -42,7 +42,7 @@
  * language called qhasm and uses the floating point registers.
  *
  * This is, almost, a clean room reimplementation from the curve25519 paper. It
- * uses many of the tricks described therein. Only the crecip function is taken
+ * uses many of the tricks described therein. Only the chipvpn_curve25519_crecip function is taken
  * from the sample implementation. */
 
 #include "curve25519.h"
@@ -58,7 +58,7 @@
  * i.e. the limbs are 26, 25, 26, 25, ... bits wide. */
 
 /* Sum two numbers: output += in */
-static void fsum(int64_t *output, const int64_t *in) {
+static void chipvpn_curve25519_fsum(int64_t *output, const int64_t *in) {
 	unsigned i;
 	for(i = 0; i < 10; i += 2) {
 		output[0+i] = output[0+i] + in[0+i];
@@ -68,7 +68,7 @@ static void fsum(int64_t *output, const int64_t *in) {
 
 /* Find the difference of two numbers: output = in - output
  * (note the order of the arguments!). */
-static void fdifference(int64_t *output, const int64_t *in) {
+static void chipvpn_curve25519_fdifference(int64_t *output, const int64_t *in) {
 	unsigned i;
 	for(i = 0; i < 10; ++i) {
 		output[i] = in[i] - output[i];
@@ -76,7 +76,7 @@ static void fdifference(int64_t *output, const int64_t *in) {
 }
 
 /* Multiply a number by a scalar: output = in * scalar */
-static void fscalar_product(int64_t *output, const int64_t *in, const int64_t scalar) {
+static void chipvpn_curve25519_fscalar_product(int64_t *output, const int64_t *in, const int64_t scalar) {
 	unsigned i;
 	for(i = 0; i < 10; ++i) {
 		output[i] = in[i] * scalar;
@@ -89,7 +89,7 @@ static void fscalar_product(int64_t *output, const int64_t *in, const int64_t sc
  * form, the output is not.
  *
  * output[x] <= 14 * the largest product of the input limbs. */
-static void fproduct(int64_t *output, const int64_t *in2, const int64_t *in) {
+static void chipvpn_curve25519_fproduct(int64_t *output, const int64_t *in2, const int64_t *in) {
 	output[0] =       ((int64_t) ((int32_t) in2[0])) * ((int32_t) in[0]);
 	output[1] =       ((int64_t) ((int32_t) in2[0])) * ((int32_t) in[1]) +
 					((int64_t) ((int32_t) in2[1])) * ((int32_t) in[0]);
@@ -196,7 +196,7 @@ static void fproduct(int64_t *output, const int64_t *in2, const int64_t *in) {
  *
  * On entry: |output[i]| < 14*2^54
  * On exit: |output[0..8]| < 280*2^54 */
-static void freduce_degree(int64_t *output) {
+static void chipvpn_curve25519_freduce_degree(int64_t *output) {
 	/* Each of these shifts and adds ends up multiplying the value by 19.
 	*
 	* For output[0..8], the absolute entry value is < 14*2^54 and we add, at
@@ -237,7 +237,7 @@ static void freduce_degree(int64_t *output) {
 /* return v / 2^26, using only shifts and adds.
  *
  * On entry: v can take any value. */
-static inline int64_t div_by_2_26(const int64_t v) {
+static inline int64_t chipvpn_curve25519_div_by_2_26(const int64_t v) {
 	/* High word of v; no shift needed. */
 	const uint32_t highword = (uint32_t) (((uint64_t) v) >> 32);
 	/* Set to all 1s if v was negative; else set to 0s. */
@@ -251,7 +251,7 @@ static inline int64_t div_by_2_26(const int64_t v) {
 /* return v / (2^25), using only shifts and adds.
  *
  * On entry: v can take any value. */
-static inline int64_t div_by_2_25(const int64_t v) {
+static inline int64_t chipvpn_curve25519_div_by_2_25(const int64_t v) {
 	/* High word of v; no shift needed*/
 	const uint32_t highword = (uint32_t) (((uint64_t) v) >> 32);
 	/* Set to all 1s if v was negative; else set to 0s. */
@@ -265,13 +265,13 @@ static inline int64_t div_by_2_25(const int64_t v) {
 /* Reduce all coefficients of the short form input so that |x| < 2^26.
  *
  * On entry: |output[i]| < 280*2^54 */
-static void freduce_coefficients(int64_t *output) {
+static void chipvpn_curve25519_freduce_coefficients(int64_t *output) {
 	unsigned i;
 
 	output[10] = 0;
 
 	for(i = 0; i < 10; i += 2) {
-		int64_t over = div_by_2_26(output[i]);
+		int64_t over = chipvpn_curve25519_div_by_2_26(output[i]);
 		/* The entry condition (that |output[i]| < 280*2^54) means that over is, at
 		 * most, 280*2^28 in the first iteration of this loop. This is added to the
 		 * next limb and we can approximate the resulting bound of that limb by
@@ -285,7 +285,7 @@ static void freduce_coefficients(int64_t *output) {
 		 *
 		 * For subsequent iterations of the loop, 281*2^54 remains a conservative
 		 * bound and no overflow occurs. */
-		over = div_by_2_25(output[i+1]);
+		over = chipvpn_curve25519_div_by_2_25(output[i+1]);
 		output[i+1] -= over << 25;
 		output[i+2] += over;
 	}
@@ -299,7 +299,7 @@ static void freduce_coefficients(int64_t *output) {
 	/* Now output[1..9] are reduced, and |output[0]| < 2^26 + 19*281*2^29
 	* So |over| will be no more than 2^16. */
 	{
-		int64_t over = div_by_2_26(output[0]);
+		int64_t over = chipvpn_curve25519_div_by_2_26(output[0]);
 		output[0] -= over << 26;
 		output[1] += over;
 	}
@@ -308,18 +308,18 @@ static void freduce_coefficients(int64_t *output) {
 	* bound on |output[1]| is sufficient to meet our needs. */
 }
 
-/* A helpful wrapper around fproduct: output = in * in2.
+/* A helpful wrapper around chipvpn_curve25519_fproduct: output = in * in2.
  *
  * On entry: |in[i]| < 2^27 and |in2[i]| < 2^27.
  *
  * output must be distinct to both inputs. The output is reduced degree
  * (indeed, one need only provide storage for 10 limbs) and |output[i]| < 2^26. */
-static void fmul(int64_t *output, const int64_t *in, const int64_t *in2) {
+static void chipvpn_curve25519_fmul(int64_t *output, const int64_t *in, const int64_t *in2) {
 	int64_t t[19];
-	fproduct(t, in, in2);
+	chipvpn_curve25519_fproduct(t, in, in2);
 	/* |t[i]| < 14*2^54 */
-	freduce_degree(t);
-	freduce_coefficients(t);
+	chipvpn_curve25519_freduce_degree(t);
+	chipvpn_curve25519_freduce_coefficients(t);
 	/* |t[i]| < 2^26 */
 	memcpy(output, t, sizeof(int64_t) * 10);
 }
@@ -330,7 +330,7 @@ static void fmul(int64_t *output, const int64_t *in, const int64_t *in2) {
  * form, the output is not.
  *
  * output[x] <= 14 * the largest product of the input limbs. */
-static void fsquare_inner(int64_t *output, const int64_t *in) {
+static void chipvpn_curve25519_fsquare_inner(int64_t *output, const int64_t *in) {
 	output[0] =       ((int64_t) ((int32_t) in[0])) * ((int32_t) in[0]);
 	output[1] =  2 *  ((int64_t) ((int32_t) in[0])) * ((int32_t) in[1]);
 	output[2] =  2 * (((int64_t) ((int32_t) in[1])) * ((int32_t) in[1]) +
@@ -388,27 +388,27 @@ static void fsquare_inner(int64_t *output, const int64_t *in) {
 	output[18] = 2 *  ((int64_t) ((int32_t) in[9])) * ((int32_t) in[9]);
 }
 
-/* fsquare sets output = in^2.
+/* chipvpn_curve25519_fsquare sets output = in^2.
  *
  * On entry: The |in| argument is in reduced coefficients form and |in[i]| <
  * 2^27.
  *
  * On exit: The |output| argument is in reduced coefficients form (indeed, one
  * need only provide storage for 10 limbs) and |out[i]| < 2^26. */
-static void fsquare(int64_t *output, const int64_t *in) {
+static void chipvpn_curve25519_fsquare(int64_t *output, const int64_t *in) {
 	int64_t t[19];
-	fsquare_inner(t, in);
+	chipvpn_curve25519_fsquare_inner(t, in);
 	/* |t[i]| < 14*2^54 because the largest product of two limbs will be <
-	* 2^(27+27) and fsquare_inner adds together, at most, 14 of those
+	* 2^(27+27) and chipvpn_curve25519_fsquare_inner adds together, at most, 14 of those
 	* products. */
-	freduce_degree(t);
-	freduce_coefficients(t);
+	chipvpn_curve25519_freduce_degree(t);
+	chipvpn_curve25519_freduce_coefficients(t);
 	/* |t[i]| < 2^26 */
 	memcpy(output, t, sizeof(int64_t) * 10);
 }
 
 /* Take a little-endian, 32-byte number and expand it into polynomial form */
-static void fexpand(int64_t *output, const uint8_t *input) {
+static void chipvpn_curve25519_fexpand(int64_t *output, const uint8_t *input) {
 #define F(n,start,shift,mask) \
 	output[n] = ((((int64_t) input[start + 0]) | \
 				((int64_t) input[start + 1]) << 8 | \
@@ -431,8 +431,8 @@ static void fexpand(int64_t *output, const uint8_t *input) {
 #error "This code only works when >> does sign-extension on negative numbers"
 #endif
 
-/* s32_eq returns 0xffffffff iff a == b and zero otherwise. */
-static int32_t s32_eq(int32_t a, int32_t b) {
+/* chipvpn_curve25519_s32_eq returns 0xffffffff iff a == b and zero otherwise. */
+static int32_t chipvpn_curve25519_s32_eq(int32_t a, int32_t b) {
 	a = ~(a ^ b);
 	a &= a << 16;
 	a &= a << 8;
@@ -442,9 +442,9 @@ static int32_t s32_eq(int32_t a, int32_t b) {
 	return a >> 31;
 }
 
-/* s32_gte returns 0xffffffff if a >= b and zero otherwise, where a and b are
+/* chipvpn_curve25519_s32_gte returns 0xffffffff if a >= b and zero otherwise, where a and b are
  * both non-negative. */
-static int32_t s32_gte(int32_t a, int32_t b) {
+static int32_t chipvpn_curve25519_s32_gte(int32_t a, int32_t b) {
 	a -= b;
 	/* a >= 0 iff a >= b. */
 	return ~(a >> 31);
@@ -454,7 +454,7 @@ static int32_t s32_gte(int32_t a, int32_t b) {
  * little-endian, 32-byte array.
  *
  * On entry: |input_limbs[i]| < 2^26 */
-static void fcontract(uint8_t *output, const int64_t *input_limbs) {
+static void chipvpn_curve25519_fcontract(uint8_t *output, const int64_t *input_limbs) {
 	int i;
 	int j;
 	int32_t input[10];
@@ -547,12 +547,12 @@ static void fcontract(uint8_t *output, const int64_t *input_limbs) {
 	/* It still remains the case that input might be between 2^255-19 and 2^255.
 	* In this case, input[1..9] must take their maximum value and input[0] must
 	* be >= (2^255-19) & 0x3ffffff, which is 0x3ffffed. */
-	mask = s32_gte(input[0], 0x3ffffed);
+	mask = chipvpn_curve25519_s32_gte(input[0], 0x3ffffed);
 	for(i = 1; i < 10; i++) {
 		if((i & 1) == 1) {
-			mask &= s32_eq(input[i], 0x1ffffff);
+			mask &= chipvpn_curve25519_s32_eq(input[i], 0x1ffffff);
 		} else {
-			mask &= s32_eq(input[i], 0x3ffffff);
+			mask &= chipvpn_curve25519_s32_eq(input[i], 0x3ffffff);
 		}
 	}
 
@@ -607,7 +607,7 @@ static void fcontract(uint8_t *output, const int64_t *input_limbs) {
  *
  * On entry and exit, the absolute value of the limbs of all inputs and outputs
  * are < 2^26. */
-static void fmonty(int64_t *x2, int64_t *z2,  /* output 2Q */
+static void chipvpn_curve25519_fmonty(int64_t *x2, int64_t *z2,  /* output 2Q */
 				   int64_t *x3, int64_t *z3,  /* output Q + Q' */
 				   int64_t *x, int64_t *z,    /* input Q */
 				   int64_t *xprime, int64_t *zprime,  /* input Q' */
@@ -616,69 +616,69 @@ static void fmonty(int64_t *x2, int64_t *z2,  /* output 2Q */
 		zzprime[19], zzzprime[19], xxxprime[19];
 
 	memcpy(origx, x, 10 * sizeof(int64_t));
-	fsum(x, z);
+	chipvpn_curve25519_fsum(x, z);
 	/* |x[i]| < 2^27 */
-	fdifference(z, origx);  /* does x - z */
+	chipvpn_curve25519_fdifference(z, origx);  /* does x - z */
 	/* |z[i]| < 2^27 */
 
 	memcpy(origxprime, xprime, sizeof(int64_t) * 10);
-	fsum(xprime, zprime);
+	chipvpn_curve25519_fsum(xprime, zprime);
 	/* |xprime[i]| < 2^27 */
-	fdifference(zprime, origxprime);
+	chipvpn_curve25519_fdifference(zprime, origxprime);
 	/* |zprime[i]| < 2^27 */
-	fproduct(xxprime, xprime, z);
+	chipvpn_curve25519_fproduct(xxprime, xprime, z);
 	/* |xxprime[i]| < 14*2^54: the largest product of two limbs will be <
-	* 2^(27+27) and fproduct adds together, at most, 14 of those products.
+	* 2^(27+27) and chipvpn_curve25519_fproduct adds together, at most, 14 of those products.
 	* (Approximating that to 2^58 doesn't work out.) */
-	fproduct(zzprime, x, zprime);
+	chipvpn_curve25519_fproduct(zzprime, x, zprime);
 	/* |zzprime[i]| < 14*2^54 */
-	freduce_degree(xxprime);
-	freduce_coefficients(xxprime);
+	chipvpn_curve25519_freduce_degree(xxprime);
+	chipvpn_curve25519_freduce_coefficients(xxprime);
 	/* |xxprime[i]| < 2^26 */
-	freduce_degree(zzprime);
-	freduce_coefficients(zzprime);
+	chipvpn_curve25519_freduce_degree(zzprime);
+	chipvpn_curve25519_freduce_coefficients(zzprime);
 	/* |zzprime[i]| < 2^26 */
 	memcpy(origxprime, xxprime, sizeof(int64_t) * 10);
-	fsum(xxprime, zzprime);
+	chipvpn_curve25519_fsum(xxprime, zzprime);
 	/* |xxprime[i]| < 2^27 */
-	fdifference(zzprime, origxprime);
+	chipvpn_curve25519_fdifference(zzprime, origxprime);
 	/* |zzprime[i]| < 2^27 */
-	fsquare(xxxprime, xxprime);
+	chipvpn_curve25519_fsquare(xxxprime, xxprime);
 	/* |xxxprime[i]| < 2^26 */
-	fsquare(zzzprime, zzprime);
+	chipvpn_curve25519_fsquare(zzzprime, zzprime);
 	/* |zzzprime[i]| < 2^26 */
-	fproduct(zzprime, zzzprime, qmqp);
+	chipvpn_curve25519_fproduct(zzprime, zzzprime, qmqp);
 	/* |zzprime[i]| < 14*2^52 */
-	freduce_degree(zzprime);
-	freduce_coefficients(zzprime);
+	chipvpn_curve25519_freduce_degree(zzprime);
+	chipvpn_curve25519_freduce_coefficients(zzprime);
 	/* |zzprime[i]| < 2^26 */
 	memcpy(x3, xxxprime, sizeof(int64_t) * 10);
 	memcpy(z3, zzprime, sizeof(int64_t) * 10);
 
-	fsquare(xx, x);
+	chipvpn_curve25519_fsquare(xx, x);
 	/* |xx[i]| < 2^26 */
-	fsquare(zz, z);
+	chipvpn_curve25519_fsquare(zz, z);
 	/* |zz[i]| < 2^26 */
-	fproduct(x2, xx, zz);
+	chipvpn_curve25519_fproduct(x2, xx, zz);
 	/* |x2[i]| < 14*2^52 */
-	freduce_degree(x2);
-	freduce_coefficients(x2);
+	chipvpn_curve25519_freduce_degree(x2);
+	chipvpn_curve25519_freduce_coefficients(x2);
 	/* |x2[i]| < 2^26 */
-	fdifference(zz, xx);  // does zz = xx - zz
+	chipvpn_curve25519_fdifference(zz, xx);  // does zz = xx - zz
 	/* |zz[i]| < 2^27 */
 	memset(zzz + 10, 0, sizeof(int64_t) * 9);
-	fscalar_product(zzz, zz, 121665);
+	chipvpn_curve25519_fscalar_product(zzz, zz, 121665);
 	/* |zzz[i]| < 2^(27+17) */
-	/* No need to call freduce_degree here:
-	 fscalar_product doesn't increase the degree of its input. */
-	freduce_coefficients(zzz);
+	/* No need to call chipvpn_curve25519_freduce_degree here:
+	 chipvpn_curve25519_fscalar_product doesn't increase the degree of its input. */
+	chipvpn_curve25519_freduce_coefficients(zzz);
 	/* |zzz[i]| < 2^26 */
-	fsum(zzz, xx);
+	chipvpn_curve25519_fsum(zzz, xx);
 	/* |zzz[i]| < 2^27 */
-	fproduct(z2, zz, zzz);
+	chipvpn_curve25519_fproduct(z2, zz, zzz);
 	/* |z2[i]| < 14*2^(26+27) */
-	freduce_degree(z2);
-	freduce_coefficients(z2);
+	chipvpn_curve25519_freduce_degree(z2);
+	chipvpn_curve25519_freduce_coefficients(z2);
 	/* |z2|i| < 2^26 */
 }
 
@@ -691,7 +691,7 @@ static void fmonty(int64_t *x2, int64_t *z2,  /* output 2Q */
  * reduced-degree form: the values in a[10..19] or b[10..19] aren't swapped,
  * and all all values in a[0..9],b[0..9] must have magnitude less than
  * INT32_MAX. */
-static void swap_conditional(int64_t *a, int64_t *b, int64_t iswap) {
+static void chipvpn_curve25519_swap_conditional(int64_t *a, int64_t *b, int64_t iswap) {
 	unsigned i;
 	const int32_t swap = (int32_t) -iswap;
 
@@ -707,7 +707,7 @@ static void swap_conditional(int64_t *a, int64_t *b, int64_t iswap) {
  *   resultx/resultz: the x coordinate of the resulting curve point (short form)
  *   n: a little endian, 32-byte number
  *   q: a point of the curve (short form) */
-static void cmult(int64_t *resultx, int64_t *resultz, const uint8_t *n, const int64_t *q) {
+static void chipvpn_curve25519_cmult(int64_t *resultx, int64_t *resultz, const uint8_t *n, const int64_t *q) {
 	int64_t a[19] = {0}, b[19] = {1}, c[19] = {1}, d[19] = {0};
 	int64_t *nqpqx = a, *nqpqz = b, *nqx = c, *nqz = d, *t;
 	int64_t e[19] = {0}, f[19] = {1}, g[19] = {0}, h[19] = {1};
@@ -722,17 +722,17 @@ static void cmult(int64_t *resultx, int64_t *resultz, const uint8_t *n, const in
 		for(j = 0; j < 8; ++j) {
 			const int64_t bit = byte >> 7;
 
-			swap_conditional(nqx, nqpqx, bit);
-			swap_conditional(nqz, nqpqz, bit);
-			fmonty(
+			chipvpn_curve25519_swap_conditional(nqx, nqpqx, bit);
+			chipvpn_curve25519_swap_conditional(nqz, nqpqz, bit);
+			chipvpn_curve25519_fmonty(
 				nqx2, nqz2,
 				nqpqx2, nqpqz2,
 				nqx, nqz,
 				nqpqx, nqpqz,
 				q
 			);
-			swap_conditional(nqx2, nqpqx2, bit);
-			swap_conditional(nqz2, nqpqz2, bit);
+			chipvpn_curve25519_swap_conditional(nqx2, nqpqx2, bit);
+			chipvpn_curve25519_swap_conditional(nqz2, nqpqz2, bit);
 
 			t = nqx;
 			nqx = nqx2;
@@ -758,7 +758,7 @@ static void cmult(int64_t *resultx, int64_t *resultz, const uint8_t *n, const in
 // -----------------------------------------------------------------------------
 // Shamelessly copied from djb's code
 // -----------------------------------------------------------------------------
-static void crecip(int64_t *out, const int64_t *z) {
+static void chipvpn_curve25519_crecip(int64_t *out, const int64_t *z) {
 	int64_t z2[10];
 	int64_t z9[10];
 	int64_t z11[10];
@@ -771,57 +771,57 @@ static void crecip(int64_t *out, const int64_t *z) {
 	int64_t t1[10];
 	int i;
 
-	/* 2 */ fsquare(z2,z);
-	/* 4 */ fsquare(t1,z2);
-	/* 8 */ fsquare(t0,t1);
-	/* 9 */ fmul(z9,t0,z);
-	/* 11 */ fmul(z11,z9,z2);
-	/* 22 */ fsquare(t0,z11);
-	/* 2^5 - 2^0 = 31 */ fmul(z2_5_0,t0,z9);
+	/* 2 */ chipvpn_curve25519_fsquare(z2,z);
+	/* 4 */ chipvpn_curve25519_fsquare(t1,z2);
+	/* 8 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 9 */ chipvpn_curve25519_fmul(z9,t0,z);
+	/* 11 */ chipvpn_curve25519_fmul(z11,z9,z2);
+	/* 22 */ chipvpn_curve25519_fsquare(t0,z11);
+	/* 2^5 - 2^0 = 31 */ chipvpn_curve25519_fmul(z2_5_0,t0,z9);
 
-	/* 2^6 - 2^1 */ fsquare(t0,z2_5_0);
-	/* 2^7 - 2^2 */ fsquare(t1,t0);
-	/* 2^8 - 2^3 */ fsquare(t0,t1);
-	/* 2^9 - 2^4 */ fsquare(t1,t0);
-	/* 2^10 - 2^5 */ fsquare(t0,t1);
-	/* 2^10 - 2^0 */ fmul(z2_10_0,t0,z2_5_0);
+	/* 2^6 - 2^1 */ chipvpn_curve25519_fsquare(t0,z2_5_0);
+	/* 2^7 - 2^2 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^8 - 2^3 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 2^9 - 2^4 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^10 - 2^5 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 2^10 - 2^0 */ chipvpn_curve25519_fmul(z2_10_0,t0,z2_5_0);
 
-	/* 2^11 - 2^1 */ fsquare(t0,z2_10_0);
-	/* 2^12 - 2^2 */ fsquare(t1,t0);
-	/* 2^20 - 2^10 */ for(i = 2;i < 10;i += 2) { fsquare(t0,t1); fsquare(t1,t0); }
-	/* 2^20 - 2^0 */ fmul(z2_20_0,t1,z2_10_0);
+	/* 2^11 - 2^1 */ chipvpn_curve25519_fsquare(t0,z2_10_0);
+	/* 2^12 - 2^2 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^20 - 2^10 */ for(i = 2;i < 10;i += 2) { chipvpn_curve25519_fsquare(t0,t1); chipvpn_curve25519_fsquare(t1,t0); }
+	/* 2^20 - 2^0 */ chipvpn_curve25519_fmul(z2_20_0,t1,z2_10_0);
 
-	/* 2^21 - 2^1 */ fsquare(t0,z2_20_0);
-	/* 2^22 - 2^2 */ fsquare(t1,t0);
-	/* 2^40 - 2^20 */ for(i = 2;i < 20;i += 2) { fsquare(t0,t1); fsquare(t1,t0); }
-	/* 2^40 - 2^0 */ fmul(t0,t1,z2_20_0);
+	/* 2^21 - 2^1 */ chipvpn_curve25519_fsquare(t0,z2_20_0);
+	/* 2^22 - 2^2 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^40 - 2^20 */ for(i = 2;i < 20;i += 2) { chipvpn_curve25519_fsquare(t0,t1); chipvpn_curve25519_fsquare(t1,t0); }
+	/* 2^40 - 2^0 */ chipvpn_curve25519_fmul(t0,t1,z2_20_0);
 
-	/* 2^41 - 2^1 */ fsquare(t1,t0);
-	/* 2^42 - 2^2 */ fsquare(t0,t1);
-	/* 2^50 - 2^10 */ for(i = 2;i < 10;i += 2) { fsquare(t1,t0); fsquare(t0,t1); }
-	/* 2^50 - 2^0 */ fmul(z2_50_0,t0,z2_10_0);
+	/* 2^41 - 2^1 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^42 - 2^2 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 2^50 - 2^10 */ for(i = 2;i < 10;i += 2) { chipvpn_curve25519_fsquare(t1,t0); chipvpn_curve25519_fsquare(t0,t1); }
+	/* 2^50 - 2^0 */ chipvpn_curve25519_fmul(z2_50_0,t0,z2_10_0);
 
-	/* 2^51 - 2^1 */ fsquare(t0,z2_50_0);
-	/* 2^52 - 2^2 */ fsquare(t1,t0);
-	/* 2^100 - 2^50 */ for(i = 2;i < 50;i += 2) { fsquare(t0,t1); fsquare(t1,t0); }
-	/* 2^100 - 2^0 */ fmul(z2_100_0,t1,z2_50_0);
+	/* 2^51 - 2^1 */ chipvpn_curve25519_fsquare(t0,z2_50_0);
+	/* 2^52 - 2^2 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^100 - 2^50 */ for(i = 2;i < 50;i += 2) { chipvpn_curve25519_fsquare(t0,t1); chipvpn_curve25519_fsquare(t1,t0); }
+	/* 2^100 - 2^0 */ chipvpn_curve25519_fmul(z2_100_0,t1,z2_50_0);
 
-	/* 2^101 - 2^1 */ fsquare(t1,z2_100_0);
-	/* 2^102 - 2^2 */ fsquare(t0,t1);
-	/* 2^200 - 2^100 */ for(i = 2;i < 100;i += 2) { fsquare(t1,t0); fsquare(t0,t1); }
-	/* 2^200 - 2^0 */ fmul(t1,t0,z2_100_0);
+	/* 2^101 - 2^1 */ chipvpn_curve25519_fsquare(t1,z2_100_0);
+	/* 2^102 - 2^2 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 2^200 - 2^100 */ for(i = 2;i < 100;i += 2) { chipvpn_curve25519_fsquare(t1,t0); chipvpn_curve25519_fsquare(t0,t1); }
+	/* 2^200 - 2^0 */ chipvpn_curve25519_fmul(t1,t0,z2_100_0);
 
-	/* 2^201 - 2^1 */ fsquare(t0,t1);
-	/* 2^202 - 2^2 */ fsquare(t1,t0);
-	/* 2^250 - 2^50 */ for(i = 2;i < 50;i += 2) { fsquare(t0,t1); fsquare(t1,t0); }
-	/* 2^250 - 2^0 */ fmul(t0,t1,z2_50_0);
+	/* 2^201 - 2^1 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 2^202 - 2^2 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^250 - 2^50 */ for(i = 2;i < 50;i += 2) { chipvpn_curve25519_fsquare(t0,t1); chipvpn_curve25519_fsquare(t1,t0); }
+	/* 2^250 - 2^0 */ chipvpn_curve25519_fmul(t0,t1,z2_50_0);
 
-	/* 2^251 - 2^1 */ fsquare(t1,t0);
-	/* 2^252 - 2^2 */ fsquare(t0,t1);
-	/* 2^253 - 2^3 */ fsquare(t1,t0);
-	/* 2^254 - 2^4 */ fsquare(t0,t1);
-	/* 2^255 - 2^5 */ fsquare(t1,t0);
-	/* 2^255 - 21 */ fmul(out,t1,z11);
+	/* 2^251 - 2^1 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^252 - 2^2 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 2^253 - 2^3 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^254 - 2^4 */ chipvpn_curve25519_fsquare(t0,t1);
+	/* 2^255 - 2^5 */ chipvpn_curve25519_fsquare(t1,t0);
+	/* 2^255 - 21 */ chipvpn_curve25519_fmul(out,t1,z11);
 }
 
 bool chipvpn_curve25519(uint8_t *shared, const uint8_t *private_key, const uint8_t *public_key) {
@@ -834,11 +834,11 @@ bool chipvpn_curve25519(uint8_t *shared, const uint8_t *private_key, const uint8
 	e[31] &= 127;
 	e[31] |= 64;
 
-	fexpand(bp, public_key);
-	cmult(x, z, e, bp);
-	crecip(zmone, z);
-	fmul(z, x, zmone);
-	fcontract(shared, z);
+	chipvpn_curve25519_fexpand(bp, public_key);
+	chipvpn_curve25519_cmult(x, z, e, bp);
+	chipvpn_curve25519_crecip(zmone, z);
+	chipvpn_curve25519_fmul(z, x, zmone);
+	chipvpn_curve25519_fcontract(shared, z);
 
 	uint8_t acc = 0;
 	for(i = 0; i < 32; ++i) {

@@ -34,7 +34,7 @@ static inline void chipvpn_blake2s_g(uint32_t *v, uint32_t a, uint32_t b, uint32
 }
 
 // Compression function. "last" flag indicates last block.
-static void blake2s_compress(blake2s_ctx_t *ctx, int last) {
+static void chipvpn_blake2s_compress(blake2s_ctx_t *ctx, int last) {
 	int i;
 	uint32_t v[16], m[16];
 
@@ -113,7 +113,7 @@ void chipvpn_blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen) {
 			if(ctx->t[0] < ctx->c) {    // carry overflow ?
 				ctx->t[1]++;            // high word
 			}
-			blake2s_compress(ctx, 0);   // compress (not last)
+			chipvpn_blake2s_compress(ctx, 0);   // compress (not last)
 			ctx->c = 0;                 // counter to zero
 		}
 		ctx->b[ctx->c++] = ((const uint8_t *)in)[i];
@@ -135,7 +135,7 @@ void chipvpn_blake2s_final(blake2s_ctx_t *ctx, void *out) {
 		ctx->b[ctx->c++] = 0;
 	}
 
-	blake2s_compress(ctx, 1);           // final block flag = 1
+	chipvpn_blake2s_compress(ctx, 1);           // final block flag = 1
 
 	// little endian convert and store
 	for(i = 0; i < ctx->outlen; i++) {

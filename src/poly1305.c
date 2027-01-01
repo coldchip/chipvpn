@@ -34,14 +34,14 @@ void chipvpn_poly1305_update(poly1305_ctx_t *ctx, const uint8_t *m, size_t bytes
 			return;
 		}
 
-		poly1305_blocks(st, st->buffer, poly1305_block_size);
+		chipvpn_poly1305_blocks(st, st->buffer, poly1305_block_size);
 		st->leftover = 0;
 	}
 
 	/* process full blocks */
 	if(bytes >= poly1305_block_size) {
 		size_t want = (bytes & ~(poly1305_block_size - 1));
-		poly1305_blocks(st, m, want);
+		chipvpn_poly1305_blocks(st, m, want);
 		m += want;
 		bytes -= want;
 	}
