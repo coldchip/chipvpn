@@ -34,7 +34,7 @@ static inline void chipvpn_blake2s_g(uint32_t *v, uint32_t a, uint32_t b, uint32
 }
 
 // Compression function. "last" flag indicates last block.
-static void chipvpn_blake2s_compress(blake2s_ctx_t *ctx, int last) {
+static void chipvpn_blake2s_compress(blake2s_t *ctx, int last) {
 	int i;
 	uint32_t v[16], m[16];
 
@@ -72,7 +72,7 @@ static void chipvpn_blake2s_compress(blake2s_ctx_t *ctx, int last) {
 //      1 <= outlen <= 32 gives the digest size in bytes.
 //      Secret key (also <= 32 bytes) is optional (keylen = 0).
 
-int chipvpn_blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, size_t keylen) {
+int chipvpn_blake2s_init(blake2s_t *ctx, size_t outlen, const void *key, size_t keylen) {
 	size_t i;
 
 	if(outlen == 0 || outlen > 32 || keylen > 32) {
@@ -104,7 +104,7 @@ int chipvpn_blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, siz
 
 // Add "inlen" bytes from "in" into the hash.
 
-void chipvpn_blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen) {
+void chipvpn_blake2s_update(blake2s_t *ctx, const void *in, size_t inlen) {
 	size_t i;
 
 	for(i = 0; i < inlen; i++) {
@@ -123,7 +123,7 @@ void chipvpn_blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen) {
 // Generate the message digest (size given in init).
 //      Result placed in "out".
 
-void chipvpn_blake2s_final(blake2s_ctx_t *ctx, void *out) {
+void chipvpn_blake2s_final(blake2s_t *ctx, void *out) {
 	size_t i;
 
 	ctx->t[0] += ctx->c;                // mark last block offset
@@ -146,7 +146,7 @@ void chipvpn_blake2s_final(blake2s_ctx_t *ctx, void *out) {
 // Convenience function for all-in-one computation.
 
 int chipvpn_blake2s(void *out, size_t outlen, const void *key, size_t keylen, const void *in, size_t inlen) {
-	blake2s_ctx_t ctx;
+	blake2s_t ctx;
 
 	if(chipvpn_blake2s_init(&ctx, outlen, key, keylen)) {
 		return -1;
@@ -158,13 +158,13 @@ int chipvpn_blake2s(void *out, size_t outlen, const void *key, size_t keylen, co
 }
 
 void chipvpn_blake2s_hmac(uint8_t *digest, const uint8_t *key, size_t key_len, const uint8_t *text, size_t text_len) {
-	blake2s_ctx_t ctx;
+	blake2s_t ctx;
 	uint8_t k_ipad[BLAKE2S_BLOCK_SIZE];
 	uint8_t k_opad[BLAKE2S_BLOCK_SIZE];
 
 	uint8_t tk[BLAKE2S_HASH_SIZE];
 	if(key_len > BLAKE2S_BLOCK_SIZE) {
-		blake2s_ctx_t tctx;
+		blake2s_t tctx;
 		chipvpn_blake2s_init(&tctx, BLAKE2S_HASH_SIZE, NULL, 0);
 		chipvpn_blake2s_update(&tctx, key, key_len);
 		chipvpn_blake2s_final(&tctx, tk);

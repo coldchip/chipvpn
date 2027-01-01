@@ -93,7 +93,7 @@ static void test_poly1305_rfc8439(void) {
 	TEST_ASSERT(memcmp(mac1, expected, sizeof(expected)) == 0);
 
 	/* multi-part streaming update */
-	poly1305_ctx_t ctx;
+	poly1305_t ctx;
 	chipvpn_poly1305_init(&ctx, key);
 	chipvpn_poly1305_update(&ctx, (const uint8_t *)msg, 5);
 	chipvpn_poly1305_update(&ctx, (const uint8_t *)msg + 5, 19);
@@ -297,7 +297,7 @@ static void test_blake2s_rfc7693(void) {
 	}
 	const uint8_t key[32] = {1, 2, 3, 4, 5};
 	uint8_t tag1[16], tag2[16];
-	blake2s_ctx_t ctx;
+	blake2s_t ctx;
 	TEST_ASSERT(chipvpn_blake2s(tag1, sizeof(tag1), key, sizeof(key), data, sizeof(data)) == 0);
 	TEST_ASSERT(chipvpn_blake2s_init(&ctx, sizeof(tag2), key, sizeof(key)) == 0);
 	chipvpn_blake2s_update(&ctx, data, 17);

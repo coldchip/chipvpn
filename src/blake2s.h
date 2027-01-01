@@ -20,11 +20,11 @@ typedef struct {
 	uint32_t t[2];                      // total number of bytes
 	size_t c;                           // pointer for b[]
 	size_t outlen;                      // digest size
-} blake2s_ctx_t;
+} blake2s_t;
 
-int       chipvpn_blake2s_init(blake2s_ctx_t *ctx, size_t outlen, const void *key, size_t keylen);
-void      chipvpn_blake2s_update(blake2s_ctx_t *ctx, const void *in, size_t inlen);
-void      chipvpn_blake2s_final(blake2s_ctx_t *ctx, void *out);
+int       chipvpn_blake2s_init(blake2s_t *ctx, size_t outlen, const void *key, size_t keylen);
+void      chipvpn_blake2s_update(blake2s_t *ctx, const void *in, size_t inlen);
+void      chipvpn_blake2s_final(blake2s_t *ctx, void *out);
 int       chipvpn_blake2s(void *out, size_t outlen, const void *key, size_t keylen, const void *in, size_t inlen);
 void      chipvpn_blake2s_hmac(uint8_t *digest, const uint8_t *key, size_t key_len, const uint8_t *text, size_t text_len);
 

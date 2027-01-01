@@ -31,7 +31,7 @@ bool chipvpn_cookie_count_handshake(void) {
 }
 
 bool chipvpn_cookie_compute(chipvpn_device_t *device, uint8_t *cookie, chipvpn_address_t *address) {
-	blake2s_ctx_t ctx;
+	blake2s_t ctx;
 
 	/* rotate secret every CHIPVPN_COOKIE_MAX_AGE, so old cookies stop working */
 	if(GTEQ(chipvpn_get_tick(), device->cookie.last_created + CHIPVPN_COOKIE_MAX_AGE)) {
@@ -57,7 +57,7 @@ bool chipvpn_cookie_compute(chipvpn_device_t *device, uint8_t *cookie, chipvpn_a
 }
 
 void chipvpn_cookie_label_key(uint8_t *key, const char *label, const uint8_t *peer_pub) {
-	blake2s_ctx_t ctx;
+	blake2s_t ctx;
 
 	chipvpn_blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
 	chipvpn_blake2s_update(&ctx, label, strlen(label));
