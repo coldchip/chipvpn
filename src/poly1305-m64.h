@@ -1,5 +1,9 @@
 /*
 	poly1305 implementation using 64 bit * 64 bit = 128 bit multiplication and 128 bit addition
+
+	numbers are kept in base 2^64:
+		r = r0 + r1 * 2^64               (clamped, so r0, r1 < 2^60 and r1 is a multiple of 4)
+		h = h0 + h1 * 2^64 + h2 * 2^128  (only partly reduced mod 2^130 - 5, h2 stays below 8)
 */
 
 #ifdef __cplusplus
@@ -7,43 +11,20 @@ extern "C"
 {
 #endif
 
-#if defined(_MSC_VER)
-	#include <intrin.h>
-
-	typedef struct uint128_t {
-		uint64_t lo;
-		uint64_t hi;
-	} uint128_t;
-
-	#define MUL(out, x, y) out.lo = _umul128((x), (y), &out.hi)
-	#define ADD(out, in) { uint64_t t = out.lo; out.lo += in.lo; out.hi += (out.lo < t) + in.hi; }
-	#define ADDLO(out, in) { uint64_t t = out.lo; out.lo += in; out.hi += (out.lo < t); }
-	#define SHR(in, shift) (__shiftright128(in.lo, in.hi, (shift)))
-	#define LO(in) (in.lo)
-
-	#define POLY1305_NOINLINE __declspec(noinline)
-#elif defined(__GNUC__)
-	#if defined(__SIZEOF_INT128__)
-		typedef unsigned __int128 uint128_t;
-	#else
-		typedef unsigned uint128_t __attribute__((mode(TI)));
-	#endif
-
-	#define MUL(out, x, y) out = ((uint128_t)x * y)
-	#define ADD(out, in) out += in
-	#define ADDLO(out, in) out += in
-	#define SHR(in, shift) (uint64_t)(in >> (shift))
-	#define LO(in) (uint64_t)(in)
-
-	#define POLY1305_NOINLINE __attribute__((noinline))
+#if defined(__SIZEOF_INT128__)
+	typedef unsigned __int128 uint128_t;
+#else
+	typedef unsigned uint128_t __attribute__((mode(TI)));
 #endif
+
+#define POLY1305_NOINLINE __attribute__((noinline))
 
 #define poly1305_block_size 16U
 
-/* 17 + sizeof(size_t) + 8*sizeof(uint64_t) */
+/* 17 + sizeof(size_t) + 7*sizeof(uint64_t) */
 /* may_alias: the state is stored in poly1305_ctx_t's opaque bytes, which have a different type */
 typedef struct __attribute__((may_alias)) poly1305_state_internal_t {
-	uint64_t r[3];
+	uint64_t r[2];
 	uint64_t h[3];
 	uint64_t pad[2];
 	size_t leftover;
@@ -53,15 +34,10 @@ typedef struct __attribute__((may_alias)) poly1305_state_internal_t {
 
 void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
-	uint64_t t0, t1;
 
 	/* r &= 0xffffffc0ffffffc0ffffffc0fffffff */
-	t0 = chipvpn_load64le(&key[0]);
-	t1 = chipvpn_load64le(&key[8]);
-
-	st->r[0] = ( t0                    ) & 0xffc0fffffff;
-	st->r[1] = ((t0 >> 44) | (t1 << 20)) & 0xfffffc0ffff;
-	st->r[2] = ((t1 >> 24)             ) & 0x00ffffffc0f;
+	st->r[0] = chipvpn_load64le(&key[0]) & 0x0ffffffc0fffffffULL;
+	st->r[1] = chipvpn_load64le(&key[8]) & 0x0ffffffc0ffffffcULL;
 
 	/* h = 0 */
 	st->h[0] = 0;
@@ -77,62 +53,58 @@ void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 }
 
 static void chipvpn_poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, size_t bytes) {
-	const uint64_t hibit = (st->final) ? 0 : ((uint64_t)1 << 40); /* 1 << 128 */
-	uint64_t r0, r1, r2;
-	uint64_t s1, s2;
-	uint64_t h0, h1, h2;
-	uint64_t c;
-	uint128_t d0, d1, d2, d;
+	const uint64_t hibit = (st->final) ? 0 : 1; /* 1 << 128 */
+	const uint64_t r0 = st->r[0];
+	const uint64_t r1 = st->r[1];
 
-	r0 = st->r[0];
-	r1 = st->r[1];
-	r2 = st->r[2];
+	/* r1 * 2^128 = (r1 / 4) * 2^130, which is (r1 / 4) * 5 mod 2^130 - 5 */
+	const uint64_t s1 = r1 + (r1 >> 2);
 
-	h0 = st->h[0];
-	h1 = st->h[1];
-	h2 = st->h[2];
-
-	s1 = r1 * (5 << 2);
-	s2 = r2 * (5 << 2);
+	/* h0 and h1 as one 128 bit number */
+	uint128_t h = ((uint128_t)st->h[1] << 64) | st->h[0];
+	uint64_t h2 = st->h[2];
 
 	while(bytes >= poly1305_block_size) {
-		uint64_t t0,t1;
+		uint128_t d0, d1, block;
+		uint64_t h0, h1, d2, c;
 
 		/* h += m[i] */
-		t0 = chipvpn_load64le(&m[0]);
-		t1 = chipvpn_load64le(&m[8]);
+		block = ((uint128_t)chipvpn_load64le(&m[8]) << 64) | chipvpn_load64le(&m[0]);
+		h  = h + block;
+		h2 = h2 + (h < block) + hibit;
 
-		h0 += (( t0                    ) & 0xfffffffffff);
-		h1 += (((t0 >> 44) | (t1 << 20)) & 0xfffffffffff);
-		h2 += (((t1 >> 24)             ) & 0x3ffffffffff) | hibit;
+		/* h *= r, with h2 < 8: d0 < 2^126, d1 < 2^126, d2 < 2^63 */
+		h0 = (uint64_t)h;
+		h1 = (uint64_t)(h >> 64);
+		d0 = ((uint128_t)h0 * r0) + ((uint128_t)h1 * s1);
+		d1 = ((uint128_t)h0 * r1) + ((uint128_t)h1 * r0) + (h2 * s1);
+		d2 = h2 * r0;
 
-		/* h *= r */
-		MUL(d0, h0, r0); MUL(d, h1, s2); ADD(d0, d); MUL(d, h2, s1); ADD(d0, d);
-		MUL(d1, h0, r1); MUL(d, h1, r0); ADD(d1, d); MUL(d, h2, s2); ADD(d1, d);
-		MUL(d2, h0, r2); MUL(d, h1, r1); ADD(d2, d); MUL(d, h2, r0); ADD(d2, d);
+		/* h = d0 + d1 * 2^64 + d2 * 2^128 */
+		d1 = d1 + (uint64_t)(d0 >> 64);
+		h  = ((uint128_t)(uint64_t)d1 << 64) | (uint64_t)d0;
+		h2 = d2 + (uint64_t)(d1 >> 64);
 
-		/* (partial) h %= p */
-					  c = SHR(d0, 44); h0 = LO(d0) & 0xfffffffffff;
-		ADDLO(d1, c); c = SHR(d1, 44); h1 = LO(d1) & 0xfffffffffff;
-		ADDLO(d2, c); c = SHR(d2, 42); h2 = LO(d2) & 0x3ffffffffff;
-		h0  += c * 5; c = (h0 >> 44);  h0 =    h0  & 0xfffffffffff;
-		h1  += c;
+		/* (partial) h %= p: the part from 2^130 up comes back times 5, so h2 ends up at 4 or less */
+		c  = (h2 >> 2) + (h2 & ~(uint64_t)3);
+		h2 = h2 & 3;
+		h  = h + c;
+		h2 = h2 + (h < c);
 
 		m += poly1305_block_size;
 		bytes -= poly1305_block_size;
 	}
 
-	st->h[0] = h0;
-	st->h[1] = h1;
+	st->h[0] = (uint64_t)h;
+	st->h[1] = (uint64_t)(h >> 64);
 	st->h[2] = h2;
 }
 
 
 POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t *mac) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
-	uint64_t h0, h1, h2, c;
-	uint64_t g0, g1, g2;
-	uint64_t t0, t1;
+	uint128_t h, g, mask;
+	uint64_t h2, g2;
 
 	/* process the remaining block */
 	if(st->leftover) {
@@ -145,48 +117,22 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t *mac
 		chipvpn_poly1305_blocks(st, st->buffer, poly1305_block_size);
 	}
 
-	/* fully carry h */
-	h0 = st->h[0];
-	h1 = st->h[1];
+	h  = ((uint128_t)st->h[1] << 64) | st->h[0];
 	h2 = st->h[2];
 
-				 c = (h1 >> 44); h1 &= 0xfffffffffff;
-	h2 += c;     c = (h2 >> 42); h2 &= 0x3ffffffffff;
-	h0 += c * 5; c = (h0 >> 44); h0 &= 0xfffffffffff;
-	h1 += c;     c = (h1 >> 44); h1 &= 0xfffffffffff;
-	h2 += c;     c = (h2 >> 42); h2 &= 0x3ffffffffff;
-	h0 += c * 5; c = (h0 >> 44); h0 &= 0xfffffffffff;
-	h1 += c;
+	/* compute h + -p, that is h + 5 - 2^130 */
+	g  = h + 5;
+	g2 = h2 + (g < 5);
 
-	/* compute h + -p */
-	g0 = h0 + 5; c = (g0 >> 44); g0 &= 0xfffffffffff;
-	g1 = h1 + c; c = (g1 >> 44); g1 &= 0xfffffffffff;
-	g2 = h2 + c - ((uint64_t)1 << 42);
+	/* h < 5 * 2^128 < 2p: h + 5 reaches 2^130 exactly when h >= p, and then h - p is g mod 2^128 */
+	mask = (uint128_t)0 - (g2 >> 2);
+	h = (h & ~mask) | (g & mask);
 
-	/* select h if h < p, or h + -p if h >= p */
-	c = (g2 >> ((sizeof(uint64_t) * 8) - 1)) - 1;
-	g0 &= c;
-	g1 &= c;
-	g2 &= c;
-	c = ~c;
-	h0 = (h0 & c) | g0;
-	h1 = (h1 & c) | g1;
-	h2 = (h2 & c) | g2;
+	/* mac = (h + pad) % (2^128) */
+	h = h + (((uint128_t)st->pad[1] << 64) | st->pad[0]);
 
-	/* h = (h + pad) */
-	t0 = st->pad[0];
-	t1 = st->pad[1];
-
-	h0 += (( t0                    ) & 0xfffffffffff)    ; c = (h0 >> 44); h0 &= 0xfffffffffff;
-	h1 += (((t0 >> 44) | (t1 << 20)) & 0xfffffffffff) + c; c = (h1 >> 44); h1 &= 0xfffffffffff;
-	h2 += (((t1 >> 24)             ) & 0x3ffffffffff) + c;                 h2 &= 0x3ffffffffff;
-
-	/* mac = h % (2^128) */
-	h0 = ((h0      ) | (h1 << 44));
-	h1 = ((h1 >> 20) | (h2 << 24));
-
-	chipvpn_store64le(&mac[0], h0);
-	chipvpn_store64le(&mac[8], h1);
+	chipvpn_store64le(&mac[0], (uint64_t)h);
+	chipvpn_store64le(&mac[8], (uint64_t)(h >> 64));
 
 	/* zero out the state */
 	st->h[0] = 0;
@@ -194,7 +140,6 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t *mac
 	st->h[2] = 0;
 	st->r[0] = 0;
 	st->r[1] = 0;
-	st->r[2] = 0;
 	st->pad[0] = 0;
 	st->pad[1] = 0;
 }
