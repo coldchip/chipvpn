@@ -2,18 +2,6 @@
 #include "util.h"
 #include <string.h>
 
-// Mixing function G.
-static inline void chipvpn_blake2s_g(uint32_t *v, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t y) {
-	v[a] = v[a] + v[b] + x;
-	v[d] = chipvpn_rotr32(v[d] ^ v[a], 16);
-	v[c] = v[c] + v[d];
-	v[b] = chipvpn_rotr32(v[b] ^ v[c], 12);
-	v[a] = v[a] + v[b] + y;
-	v[d] = chipvpn_rotr32(v[d] ^ v[a], 8);
-	v[c] = v[c] + v[d];
-	v[b] = chipvpn_rotr32(v[b] ^ v[c], 7);
-}
-
 // Initialization Vector.
 static const uint32_t blake2s_iv[8] = {
 	0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
@@ -33,8 +21,19 @@ static const uint8_t sigma[10][16] = {
 	{10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0}
 };
 
-// Compression function. "last" flag indicates last block.
+// Mixing function G.
+static inline void chipvpn_blake2s_g(uint32_t *v, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t y) {
+	v[a] = v[a] + v[b] + x;
+	v[d] = chipvpn_rotr32(v[d] ^ v[a], 16);
+	v[c] = v[c] + v[d];
+	v[b] = chipvpn_rotr32(v[b] ^ v[c], 12);
+	v[a] = v[a] + v[b] + y;
+	v[d] = chipvpn_rotr32(v[d] ^ v[a], 8);
+	v[c] = v[c] + v[d];
+	v[b] = chipvpn_rotr32(v[b] ^ v[c], 7);
+}
 
+// Compression function. "last" flag indicates last block.
 static void blake2s_compress(blake2s_ctx_t *ctx, int last) {
 	int i;
 	uint32_t v[16], m[16];
