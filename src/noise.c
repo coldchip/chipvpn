@@ -9,7 +9,7 @@
 #include "timer.h"
 
 void chipvpn_noise_concat(uint8_t *hash, const uint8_t *src, size_t size) {
-	blake2s_t ctx;
+	chipvpn_blake2s_t ctx;
 	chipvpn_blake2s_init(&ctx, BLAKE2S_HASH_SIZE, NULL, 0);
 	chipvpn_blake2s_update(&ctx, hash, BLAKE2S_HASH_SIZE);
 	chipvpn_blake2s_update(&ctx, src, size);

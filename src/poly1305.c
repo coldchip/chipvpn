@@ -10,7 +10,7 @@
 #endif
 
 
-void chipvpn_poly1305_update(poly1305_t *ctx, const uint8_t *m, size_t bytes) {
+void chipvpn_poly1305_update(chipvpn_poly1305_t *ctx, const uint8_t *m, size_t bytes) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
 	size_t i;
 
@@ -55,7 +55,7 @@ void chipvpn_poly1305_update(poly1305_t *ctx, const uint8_t *m, size_t bytes) {
 }
 
 void chipvpn_poly1305_auth(uint8_t *mac, const uint8_t *m, size_t bytes, const uint8_t *key) {
-	poly1305_t ctx;
+	chipvpn_poly1305_t ctx;
 	chipvpn_poly1305_init(&ctx, key);
 	chipvpn_poly1305_update(&ctx, m, bytes);
 	chipvpn_poly1305_finish(&ctx, mac);

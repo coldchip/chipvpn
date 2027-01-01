@@ -58,7 +58,7 @@ static void test_packet_padding_and_ip_parsing(void) {
 	uint8_t buf[256];
 	memset(buf, 0xCC, sizeof(buf));
 
-	ipv4_hdr_t *ip4 = (ipv4_hdr_t *)buf;
+	chipvpn_ipv4_hdr_t *ip4 = (chipvpn_ipv4_hdr_t *)buf;
 	memset(ip4, 0, sizeof(*ip4));
 	ip4->version  = 4;
 	ip4->ihl      = 5;
@@ -82,7 +82,7 @@ static void test_packet_padding_and_ip_parsing(void) {
 
 	/* 45-byte IPv6 packet */
 	memset(buf, 0, sizeof(buf));
-	ipv6_hdr_t *ip6 = (ipv6_hdr_t *)buf;
+	chipvpn_ipv6_hdr_t *ip6 = (chipvpn_ipv6_hdr_t *)buf;
 	buf[0] = 0x60;
 	ip6->payload_len = htobe16(5);
 	inet_pton(AF_INET6, "fd00::2", ip6->src_addr);
@@ -99,7 +99,7 @@ static void test_packet_edge_cases(void) {
 	uint8_t buf[128] = {0};
 
 	/* exact 16-byte multiple (32 bytes) adds 0 padding bytes */
-	ipv4_hdr_t *ip4 = (ipv4_hdr_t *)buf;
+	chipvpn_ipv4_hdr_t *ip4 = (chipvpn_ipv4_hdr_t *)buf;
 	ip4->version = 4;
 	ip4->ihl     = 5;
 	ip4->ip_len  = htobe16(32);

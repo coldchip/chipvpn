@@ -34,7 +34,7 @@ static void test_chacha20_rfc8439(void) {
 	uint8_t buf[sizeof(plain) - 1];
 	memcpy(buf, plain, sizeof(buf));
 
-	chacha20_t ctx;
+	chipvpn_chacha20_t ctx;
 	chipvpn_chacha20_init(&ctx, key, nonce);
 	chipvpn_chacha20_set_counter(&ctx, 1);
 	chipvpn_chacha20_xcrypt(&ctx, buf, sizeof(buf));
@@ -58,7 +58,7 @@ static void test_chacha20_streaming_chunks(void) {
 		chunked[i] = (uint8_t)(i & 0xFFU);
 	}
 
-	chacha20_t ctx1, ctx2;
+	chipvpn_chacha20_t ctx1, ctx2;
 	chipvpn_chacha20_init(&ctx1, key, nonce);
 	chipvpn_chacha20_xcrypt(&ctx1, oneshot, sizeof(oneshot));
 
@@ -93,7 +93,7 @@ static void test_poly1305_rfc8439(void) {
 	TEST_ASSERT(memcmp(mac1, expected, sizeof(expected)) == 0);
 
 	/* multi-part streaming update */
-	poly1305_t ctx;
+	chipvpn_poly1305_t ctx;
 	chipvpn_poly1305_init(&ctx, key);
 	chipvpn_poly1305_update(&ctx, (const uint8_t *)msg, 5);
 	chipvpn_poly1305_update(&ctx, (const uint8_t *)msg + 5, 19);
@@ -297,7 +297,7 @@ static void test_blake2s_rfc7693(void) {
 	}
 	const uint8_t key[32] = {1, 2, 3, 4, 5};
 	uint8_t tag1[16], tag2[16];
-	blake2s_t ctx;
+	chipvpn_blake2s_t ctx;
 	TEST_ASSERT(chipvpn_blake2s(tag1, sizeof(tag1), key, sizeof(key), data, sizeof(data)) == 0);
 	TEST_ASSERT(chipvpn_blake2s_init(&ctx, sizeof(tag2), key, sizeof(key)) == 0);
 	chipvpn_blake2s_update(&ctx, data, 17);

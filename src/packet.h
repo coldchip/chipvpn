@@ -33,7 +33,7 @@ typedef struct __attribute__((__packed__)) {
 	uint16_t ip_sum;
 	uint32_t src_addr;
 	uint32_t dst_addr;
-} ipv4_hdr_t;
+} chipvpn_ipv4_hdr_t;
 
 typedef struct __attribute__((packed)) {
 	uint32_t vtc_flow;
@@ -42,7 +42,7 @@ typedef struct __attribute__((packed)) {
 	uint8_t  hop_limit;
 	uint8_t  src_addr[16];
 	uint8_t  dst_addr[16];
-} ipv6_hdr_t;
+} chipvpn_ipv6_hdr_t;
 
 #define CHIPVPN_COOKIE_SIZE 16U
 

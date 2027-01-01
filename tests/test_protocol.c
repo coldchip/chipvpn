@@ -116,9 +116,9 @@ static void assert_timers_on_time(userspace_node_t *n) {
 
 static size_t build_ipv4_pkt(uint8_t *buf, const char *src_ip, const char *dst_ip, const char *payload) {
 	size_t plen  = strlen(payload);
-	size_t total = sizeof(ipv4_hdr_t) + plen;
+	size_t total = sizeof(chipvpn_ipv4_hdr_t) + plen;
 	memset(buf, 0, total);
-	ipv4_hdr_t *ip4 = (ipv4_hdr_t *)buf;
+	chipvpn_ipv4_hdr_t *ip4 = (chipvpn_ipv4_hdr_t *)buf;
 	ip4->version = 4;
 	ip4->ihl     = 5;
 	ip4->ip_len  = htobe16((uint16_t)total);
@@ -126,22 +126,22 @@ static size_t build_ipv4_pkt(uint8_t *buf, const char *src_ip, const char *dst_i
 	ip4->ip_p    = 17;
 	inet_pton(AF_INET, src_ip, &ip4->src_addr);
 	inet_pton(AF_INET, dst_ip, &ip4->dst_addr);
-	memcpy(buf + sizeof(ipv4_hdr_t), payload, plen);
+	memcpy(buf + sizeof(chipvpn_ipv4_hdr_t), payload, plen);
 	return total;
 }
 
 static size_t build_ipv6_pkt(uint8_t *buf, const char *src_ip, const char *dst_ip, const char *payload) {
 	size_t plen  = strlen(payload);
-	size_t total = sizeof(ipv6_hdr_t) + plen;
+	size_t total = sizeof(chipvpn_ipv6_hdr_t) + plen;
 	memset(buf, 0, total);
-	ipv6_hdr_t *ip6 = (ipv6_hdr_t *)buf;
+	chipvpn_ipv6_hdr_t *ip6 = (chipvpn_ipv6_hdr_t *)buf;
 	buf[0]           = 0x60;
 	ip6->payload_len = htobe16((uint16_t)plen);
 	ip6->next_header = 17;
 	ip6->hop_limit   = 64;
 	inet_pton(AF_INET6, src_ip, ip6->src_addr);
 	inet_pton(AF_INET6, dst_ip, ip6->dst_addr);
-	memcpy(buf + sizeof(ipv6_hdr_t), payload, plen);
+	memcpy(buf + sizeof(chipvpn_ipv6_hdr_t), payload, plen);
 	return total;
 }
 
@@ -306,7 +306,7 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 		uint64_t counter = p_on_c->keyring.curr.counter;
 		uint64_t tx      = p_on_c->tx;
 		build_ipv4_pkt(big_in, "10.8.0.2", "10.8.0.1", "");
-		((ipv4_hdr_t *)big_in)->ip_len = htobe16((uint16_t)len);
+		((chipvpn_ipv4_hdr_t *)big_in)->ip_len = htobe16((uint16_t)len);
 		chipvpn_queue_push(&client.vpn.device.rx_queue, big_in, len, NULL);
 		chipvpn_service(&client.vpn);
 		size_t sent = shuttle_udp(&client, &server, &c_addr);
