@@ -34,7 +34,7 @@ static void test_chacha20_rfc8439(void) {
 	uint8_t buf[sizeof(plain) - 1];
 	memcpy(buf, plain, sizeof(buf));
 
-	chipvpn_chacha20_t ctx;
+	chacha20_t ctx;
 	chipvpn_chacha20_init(&ctx, key, nonce);
 	chipvpn_chacha20_set_counter(&ctx, 1);
 	chipvpn_chacha20_xcrypt(&ctx, buf, sizeof(buf));
@@ -58,7 +58,7 @@ static void test_chacha20_streaming_chunks(void) {
 		chunked[i] = (uint8_t)(i & 0xFFU);
 	}
 
-	chipvpn_chacha20_t ctx1, ctx2;
+	chacha20_t ctx1, ctx2;
 	chipvpn_chacha20_init(&ctx1, key, nonce);
 	chipvpn_chacha20_xcrypt(&ctx1, oneshot, sizeof(oneshot));
 
@@ -126,6 +126,43 @@ static void test_hchacha20_vector(void) {
 	TEST_ASSERT(memcmp(out, expected, sizeof(expected)) == 0);
 }
 
+static void test_chacha20_poly1305_rfc8439(void) {
+	/* RFC 8439 Appendix A.5, its nonce 00000000 0102030405060708 is counter 0x0807060504030201 */
+	static const uint8_t key[32] = {
+		0x1c,0x92,0x40,0xa5,0xeb,0x55,0xd3,0x8a,
+		0xf3,0x33,0x88,0x86,0x04,0xf6,0xb5,0xf0,
+		0x47,0x39,0x17,0xc1,0x40,0x2b,0x80,0x09,
+		0x9d,0xca,0x5c,0xbc,0x20,0x70,0x75,0xc0
+	};
+	static const uint8_t aad[12] = {
+		0xf3,0x33,0x88,0x86,0x00,0x00,0x00,0x00,0x00,0x00,0x4e,0x91
+	};
+	static const char plain[] =
+		"Internet-Drafts are draft documents valid for a maximum of six months and may be updated, replaced, or "
+		"obsoleted by other documents at any time. It is inappropriate to use Internet-Drafts as reference material "
+		"or to cite them other than as /\xe2\x80\x9cwork in progress./\xe2\x80\x9d";
+	static const uint8_t expected_head[16] = {
+		0x64,0xa0,0x86,0x15,0x75,0x86,0x1a,0xf4,
+		0x60,0xf0,0x62,0xc7,0x9b,0xe6,0x43,0xbd
+	};
+	static const uint8_t expected_mac[16] = {
+		0xee,0xad,0x9d,0x67,0x89,0x0c,0xbb,0x22,
+		0x39,0x23,0x36,0xfe,0xa1,0x85,0x1f,0x38
+	};
+
+	const size_t n = sizeof(plain) - 1;
+	uint8_t buf[CHACHA20_POLY1305_ENC_LEN(sizeof(plain) - 1)];
+	memcpy(buf, plain, n);
+
+	/* the ciphertext goes first, the tag right after it */
+	TEST_ASSERT(chipvpn_chacha20_poly1305_encrypt(key, buf, buf, n, 0x0807060504030201ULL, aad, sizeof(aad)));
+	TEST_ASSERT(memcmp(buf, expected_head, sizeof(expected_head)) == 0);
+	TEST_ASSERT(memcmp(buf + n, expected_mac, sizeof(expected_mac)) == 0);
+
+	TEST_ASSERT(chipvpn_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 0x0807060504030201ULL, aad, sizeof(aad)));
+	TEST_ASSERT(memcmp(buf, plain, n) == 0);
+}
+
 static void test_chacha20_poly1305_aead(void) {
 	const uint8_t key[32] = {0x42, 0x90, 0xbc, 0xb1, 0x54, 0x17, 0x35, 0x31};
 	uint8_t aad[12] = {0x50, 0x51, 0x52, 0x53, 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7};
@@ -134,7 +171,7 @@ static void test_chacha20_poly1305_aead(void) {
 	uint8_t buf[CHACHA20_POLY1305_ENC_LEN(sizeof(msg) - 1)];
 	uint8_t *mac = buf + n;
 
-	/* in place: the tag lands after the ciphertext */
+	/* in place: the ciphertext overwrites the message */
 	memcpy(buf, msg, n);
 	TEST_ASSERT(chipvpn_chacha20_poly1305_encrypt(key, buf, buf, n, 77ULL, aad, sizeof(aad)));
 	TEST_ASSERT(memcmp(buf, msg, n) != 0);
@@ -489,6 +526,7 @@ int main(void) {
 	TEST_RUN(test_chacha20_streaming_chunks);
 	TEST_RUN(test_poly1305_rfc8439);
 	TEST_RUN(test_hchacha20_vector);
+	TEST_RUN(test_chacha20_poly1305_rfc8439);
 	TEST_RUN(test_chacha20_poly1305_aead);
 	TEST_RUN(test_chacha20_poly1305_empty_keepalive);
 	TEST_RUN(test_xchacha20_poly1305_vector);
