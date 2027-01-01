@@ -55,7 +55,7 @@ typedef struct {
 	uint8_t value[CHIPVPN_COOKIE_SIZE];
 	/* mac1 of the last handshake packet sent, needed to decrypt the cookie */
 	bool has_mac1;
-	uint8_t mac1[POLY1305_MAC_SIZE];
+	uint8_t mac1[BLAKE2S_MAC_SIZE];
 } chipvpn_cookie_t;
 
 bool           chipvpn_cookie_count_handshake(void);

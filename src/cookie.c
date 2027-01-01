@@ -179,7 +179,7 @@ int chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *pa
 
 	/* encrypt cookie, bound to the mac1 of the handshake packet it answers */
 	chipvpn_cookie_label_key(key, "cookie--", device->static_public);
-	if(!chipvpn_crypto_xchacha20_poly1305_encrypt(key, packet->cookie, sizeof(packet->cookie), packet->nonce, mac1, POLY1305_MAC_SIZE, packet->mac)) {
+	if(!chipvpn_crypto_xchacha20_poly1305_encrypt(key, packet->cookie, sizeof(packet->cookie), packet->nonce, mac1, BLAKE2S_MAC_SIZE, packet->mac)) {
 		return CHIPVPN_COOKIE_ERR_AEAD;
 	}
 
