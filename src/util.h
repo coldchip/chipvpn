@@ -35,13 +35,13 @@ static inline uint32_t chipvpn_rotr32(uint32_t v, unsigned int n) {
 }
 
 #if (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) || defined(_WIN32)
-#define CHIPVPN_NATIVE_LITTLE_ENDIAN 1
+#define CHIPVPN_NATIVE_LE 1
 #elif defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-#define CHIPVPN_NATIVE_BIG_ENDIAN 1
+#define CHIPVPN_NATIVE_BE 1
 #endif
 
 static inline uint32_t chipvpn_load32le(const uint8_t *src) {
-#ifdef CHIPVPN_NATIVE_LITTLE_ENDIAN
+#ifdef CHIPVPN_NATIVE_LE
 	uint32_t w;
 	memcpy(&w, src, sizeof(w));
 	return w;
@@ -55,7 +55,7 @@ static inline uint32_t chipvpn_load32le(const uint8_t *src) {
 }
 
 static inline uint64_t chipvpn_load64le(const uint8_t *src) {
-#ifdef CHIPVPN_NATIVE_LITTLE_ENDIAN
+#ifdef CHIPVPN_NATIVE_LE
 	uint64_t w;
 	memcpy(&w, src, sizeof(w));
 	return w;
@@ -73,7 +73,7 @@ static inline uint64_t chipvpn_load64le(const uint8_t *src) {
 }
 
 static inline void chipvpn_store32le(uint8_t *dst, uint32_t w) {
-#ifdef CHIPVPN_NATIVE_LITTLE_ENDIAN
+#ifdef CHIPVPN_NATIVE_LE
 	memcpy(dst, &w, sizeof(w));
 #else
 	dst[0] = (uint8_t)w; w >>= 8;
@@ -84,7 +84,7 @@ static inline void chipvpn_store32le(uint8_t *dst, uint32_t w) {
 }
 
 static inline void chipvpn_store64le(uint8_t *dst, uint64_t w) {
-#ifdef CHIPVPN_NATIVE_LITTLE_ENDIAN
+#ifdef CHIPVPN_NATIVE_LE
 	memcpy(dst, &w, sizeof(w));
 #else
 	dst[0] = (uint8_t)w; w >>= 8;
@@ -99,7 +99,7 @@ static inline void chipvpn_store64le(uint8_t *dst, uint64_t w) {
 }
 
 static inline void chipvpn_store32be(uint8_t *dst, uint32_t w) {
-#ifdef CHIPVPN_NATIVE_BIG_ENDIAN
+#ifdef CHIPVPN_NATIVE_BE
 	memcpy(dst, &w, sizeof(w));
 #else
 	dst[3] = (uint8_t)w; w >>= 8;
@@ -110,7 +110,7 @@ static inline void chipvpn_store32be(uint8_t *dst, uint32_t w) {
 }
 
 static inline void chipvpn_store64be(uint8_t *dst, uint64_t w) {
-#ifdef CHIPVPN_NATIVE_BIG_ENDIAN
+#ifdef CHIPVPN_NATIVE_BE
 	memcpy(dst, &w, sizeof(w));
 #else
 	dst[7] = (uint8_t)w; w >>= 8;
