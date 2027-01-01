@@ -10,6 +10,7 @@ extern "C"
 #include "curve25519.h"
 #include "poly1305.h"
 #include "chacha20.h"
+#include "blake2s.h"
 #include "address.h"
 #include "util.h"
 
