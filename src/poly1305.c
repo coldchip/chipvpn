@@ -1,4 +1,5 @@
 #include "poly1305.h"
+#include "util.h"
 
 /* auto detect between 32bit / 64bit */
 #if (defined(__SIZEOF_INT128__) && defined(__LP64__)) || \

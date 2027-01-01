@@ -1,4 +1,12 @@
 #include "chacha20.h"
+#include "util.h"
+
+static inline void chipvpn_chacha20_qr(uint32_t *x, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+	x[a] += x[b]; x[d] = rotl32(x[d] ^ x[a], 16U);
+	x[c] += x[d]; x[b] = rotl32(x[b] ^ x[c], 12U);
+	x[a] += x[b]; x[d] = rotl32(x[d] ^ x[a],  8U);
+	x[c] += x[d]; x[b] = rotl32(x[b] ^ x[c],  7U);
+}
 
 void chipvpn_chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *nonce) {
 	ctx->state[0]  = 0x61707865; /* expa */
@@ -31,22 +39,22 @@ void chipvpn_chacha20_xcrypt_block(chacha20_t *ctx) {
 	memcpy(x, ctx->state, sizeof(x));
 
 	for(int i = 0; i < 10; i++) {
-		CHACHA20_QUARTERROUND(x, 0, 4, 8, 12)
-		CHACHA20_QUARTERROUND(x, 1, 5, 9, 13)
-		CHACHA20_QUARTERROUND(x, 2, 6, 10, 14)
-		CHACHA20_QUARTERROUND(x, 3, 7, 11, 15)
-		CHACHA20_QUARTERROUND(x, 0, 5, 10, 15)
-		CHACHA20_QUARTERROUND(x, 1, 6, 11, 12)
-		CHACHA20_QUARTERROUND(x, 2, 7, 8, 13)
-		CHACHA20_QUARTERROUND(x, 3, 4, 9, 14)
+		chipvpn_chacha20_qr(x, 0, 4, 8, 12);
+		chipvpn_chacha20_qr(x, 1, 5, 9, 13);
+		chipvpn_chacha20_qr(x, 2, 6, 10, 14);
+		chipvpn_chacha20_qr(x, 3, 7, 11, 15);
+		chipvpn_chacha20_qr(x, 0, 5, 10, 15);
+		chipvpn_chacha20_qr(x, 1, 6, 11, 12);
+		chipvpn_chacha20_qr(x, 2, 7, 8, 13);
+		chipvpn_chacha20_qr(x, 3, 4, 9, 14);
 	}
 
 	for(int i = 0; i < 16; i++) {
-		uint32_t res = PLUS(x[i], ctx->state[i]);
+		uint32_t res = x[i] + ctx->state[i];
 		UNPACK32_LE(ctx->keystream + (i * 4), res);
 	}
 
-	ctx->state[12] = PLUS(ctx->state[12], 1);
+	ctx->state[12] += 1;
 }
 
 void chipvpn_chacha20_xcrypt(chacha20_t *ctx, uint8_t *bytes, size_t size) {
@@ -81,14 +89,14 @@ void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce) {
 	uint32_t *x = ctx.state;
 
 	for(int i = 0; i < 10; i++) {
-		CHACHA20_QUARTERROUND(x, 0, 4, 8, 12)
-		CHACHA20_QUARTERROUND(x, 1, 5, 9, 13)
-		CHACHA20_QUARTERROUND(x, 2, 6, 10, 14)
-		CHACHA20_QUARTERROUND(x, 3, 7, 11, 15)
-		CHACHA20_QUARTERROUND(x, 0, 5, 10, 15)
-		CHACHA20_QUARTERROUND(x, 1, 6, 11, 12)
-		CHACHA20_QUARTERROUND(x, 2, 7, 8, 13)
-		CHACHA20_QUARTERROUND(x, 3, 4, 9, 14)
+		chipvpn_chacha20_qr(x, 0, 4, 8, 12);
+		chipvpn_chacha20_qr(x, 1, 5, 9, 13);
+		chipvpn_chacha20_qr(x, 2, 6, 10, 14);
+		chipvpn_chacha20_qr(x, 3, 7, 11, 15);
+		chipvpn_chacha20_qr(x, 0, 5, 10, 15);
+		chipvpn_chacha20_qr(x, 1, 6, 11, 12);
+		chipvpn_chacha20_qr(x, 2, 7, 8, 13);
+		chipvpn_chacha20_qr(x, 3, 4, 9, 14);
 	}
 
 	/* output the first and last rows, without the feed-forward */

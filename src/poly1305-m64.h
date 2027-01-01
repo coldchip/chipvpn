@@ -50,37 +50,13 @@ typedef struct poly1305_state_internal_t {
 	uint8_t final;
 } poly1305_state_internal_t;
 
-/* interpret eight 8 bit unsigned integers as a 64 bit unsigned integer in little endian */
-static uint64_t U8TO64(const uint8_t *p) {
-	return (((uint64_t)(p[0] & 0xff)      ) |
-			((uint64_t)(p[1] & 0xff) <<  8) |
-			((uint64_t)(p[2] & 0xff) << 16) |
-			((uint64_t)(p[3] & 0xff) << 24) |
-			((uint64_t)(p[4] & 0xff) << 32) |
-			((uint64_t)(p[5] & 0xff) << 40) |
-			((uint64_t)(p[6] & 0xff) << 48) |
-			((uint64_t)(p[7] & 0xff) << 56));
-}
-
-/* store a 64 bit unsigned integer as eight 8 bit unsigned integers in little endian */
-static void U64TO8(uint8_t *p, uint64_t v) {
-	p[0] = (v      ) & 0xff;
-	p[1] = (v >>  8) & 0xff;
-	p[2] = (v >> 16) & 0xff;
-	p[3] = (v >> 24) & 0xff;
-	p[4] = (v >> 32) & 0xff;
-	p[5] = (v >> 40) & 0xff;
-	p[6] = (v >> 48) & 0xff;
-	p[7] = (v >> 56) & 0xff;
-}
-
 void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
 	uint64_t t0, t1;
 
 	/* r &= 0xffffffc0ffffffc0ffffffc0fffffff */
-	t0 = U8TO64(&key[0]);
-	t1 = U8TO64(&key[8]);
+	t0 = PACK64_LE(&key[0]);
+	t1 = PACK64_LE(&key[8]);
 
 	st->r[0] = ( t0                    ) & 0xffc0fffffff;
 	st->r[1] = ((t0 >> 44) | (t1 << 20)) & 0xfffffc0ffff;
@@ -92,8 +68,8 @@ void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	st->h[2] = 0;
 
 	/* save pad for later */
-	st->pad[0] = U8TO64(&key[16]);
-	st->pad[1] = U8TO64(&key[24]);
+	st->pad[0] = PACK64_LE(&key[16]);
+	st->pad[1] = PACK64_LE(&key[24]);
 
 	st->leftover = 0;
 	st->final = 0;
@@ -122,8 +98,8 @@ static void poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, siz
 		uint64_t t0,t1;
 
 		/* h += m[i] */
-		t0 = U8TO64(&m[0]);
-		t1 = U8TO64(&m[8]);
+		t0 = PACK64_LE(&m[0]);
+		t1 = PACK64_LE(&m[8]);
 
 		h0 += (( t0                    ) & 0xfffffffffff);
 		h1 += (((t0 >> 44) | (t1 << 20)) & 0xfffffffffff);
@@ -208,8 +184,8 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t *mac
 	h0 = ((h0      ) | (h1 << 44));
 	h1 = ((h1 >> 20) | (h2 << 24));
 
-	U64TO8(&mac[0], h0);
-	U64TO8(&mac[8], h1);
+	UNPACK64_LE(&mac[0], h0);
+	UNPACK64_LE(&mac[8], h1);
 
 	/* zero out the state */
 	st->h[0] = 0;

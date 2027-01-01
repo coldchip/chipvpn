@@ -26,31 +26,15 @@ typedef struct poly1305_state_internal_t {
 	uint8_t final;
 } poly1305_state_internal_t;
 
-/* interpret four 8 bit unsigned integers as a 32 bit unsigned integer in little endian */
-static uint32_t U8TO32(const uint8_t *p) {
-	return (((uint32_t)(p[0] & 0xff)      ) |
-			((uint32_t)(p[1] & 0xff) <<  8) |
-			((uint32_t)(p[2] & 0xff) << 16) |
-			((uint32_t)(p[3] & 0xff) << 24));
-}
-
-/* store a 32 bit unsigned integer as four 8 bit unsigned integers in little endian */
-static void U32TO8(uint8_t *p, uint32_t v) {
-	p[0] = (v      ) & 0xff;
-	p[1] = (v >>  8) & 0xff;
-	p[2] = (v >> 16) & 0xff;
-	p[3] = (v >> 24) & 0xff;
-}
-
 void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
 
 	/* r &= 0xffffffc0ffffffc0ffffffc0fffffff */
-	st->r[0] = (U8TO32(&key[ 0])     ) & 0x3ffffff;
-	st->r[1] = (U8TO32(&key[ 3]) >> 2) & 0x3ffff03;
-	st->r[2] = (U8TO32(&key[ 6]) >> 4) & 0x3ffc0ff;
-	st->r[3] = (U8TO32(&key[ 9]) >> 6) & 0x3f03fff;
-	st->r[4] = (U8TO32(&key[12]) >> 8) & 0x00fffff;
+	st->r[0] = (PACK32_LE(&key[ 0])     ) & 0x3ffffff;
+	st->r[1] = (PACK32_LE(&key[ 3]) >> 2) & 0x3ffff03;
+	st->r[2] = (PACK32_LE(&key[ 6]) >> 4) & 0x3ffc0ff;
+	st->r[3] = (PACK32_LE(&key[ 9]) >> 6) & 0x3f03fff;
+	st->r[4] = (PACK32_LE(&key[12]) >> 8) & 0x00fffff;
 
 	/* h = 0 */
 	st->h[0] = 0;
@@ -60,10 +44,10 @@ void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	st->h[4] = 0;
 
 	/* save pad for later */
-	st->pad[0] = U8TO32(&key[16]);
-	st->pad[1] = U8TO32(&key[20]);
-	st->pad[2] = U8TO32(&key[24]);
-	st->pad[3] = U8TO32(&key[28]);
+	st->pad[0] = PACK32_LE(&key[16]);
+	st->pad[1] = PACK32_LE(&key[20]);
+	st->pad[2] = PACK32_LE(&key[24]);
+	st->pad[3] = PACK32_LE(&key[28]);
 
 	st->leftover = 0;
 	st->final = 0;
@@ -96,11 +80,11 @@ static void poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, siz
 
 	while(bytes >= poly1305_block_size) {
 		/* h += m[i] */
-		h0 += (U8TO32(m + 0)      ) & 0x3ffffff;
-		h1 += (U8TO32(m + 3)  >> 2) & 0x3ffffff;
-		h2 += (U8TO32(m + 6)  >> 4) & 0x3ffffff;
-		h3 += (U8TO32(m + 9)  >> 6) & 0x3ffffff;
-		h4 += (U8TO32(m + 12) >> 8) | hibit;
+		h0 += (PACK32_LE(m + 0)      ) & 0x3ffffff;
+		h1 += (PACK32_LE(m + 3)  >> 2) & 0x3ffffff;
+		h2 += (PACK32_LE(m + 6)  >> 4) & 0x3ffffff;
+		h3 += (PACK32_LE(m + 9)  >> 6) & 0x3ffffff;
+		h4 += (PACK32_LE(m + 12) >> 8) | hibit;
 
 		/* h *= r */
 		d0 = ((uint64_t)h0 * r0) + ((uint64_t)h1 * s4) + ((uint64_t)h2 * s3) + ((uint64_t)h3 * s2) + ((uint64_t)h4 * s1);
@@ -194,10 +178,10 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t *mac
 	f = (uint64_t)h2 + st->pad[2] + (f >> 32); h2 = (uint32_t)f;
 	f = (uint64_t)h3 + st->pad[3] + (f >> 32); h3 = (uint32_t)f;
 
-	U32TO8(mac +  0, h0);
-	U32TO8(mac +  4, h1);
-	U32TO8(mac +  8, h2);
-	U32TO8(mac + 12, h3);
+	UNPACK32_LE(mac +  0, h0);
+	UNPACK32_LE(mac +  4, h1);
+	UNPACK32_LE(mac +  8, h2);
+	UNPACK32_LE(mac + 12, h3);
 
 	/* zero out the state */
 	st->h[0] = 0;

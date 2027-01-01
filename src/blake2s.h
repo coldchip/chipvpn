@@ -12,32 +12,6 @@ extern "C"
 #define BLAKE2S_BLOCK_SIZE 64U
 #define BLAKE2S_HASH_SIZE  32U
 
-// Cyclic right rotation.
-
-#ifndef ROTR32
-#define ROTR32(x, y)  (((x) >> (y)) ^ ((x) << (32 - (y))))
-#endif
-
-// Little-endian byte access.
-
-#define B2S_GET32(p)                            \
-	(((uint32_t) ((uint8_t *) (p))[0]) ^        \
-	(((uint32_t) ((uint8_t *) (p))[1]) << 8) ^  \
-	(((uint32_t) ((uint8_t *) (p))[2]) << 16) ^ \
-	(((uint32_t) ((uint8_t *) (p))[3]) << 24))
-
-// Mixing function G.
-
-#define B2S_G(a, b, c, d, x, y) {   \
-	v[a] = v[a] + v[b] + x;         \
-	v[d] = ROTR32(v[d] ^ v[a], 16); \
-	v[c] = v[c] + v[d];             \
-	v[b] = ROTR32(v[b] ^ v[c], 12); \
-	v[a] = v[a] + v[b] + y;         \
-	v[d] = ROTR32(v[d] ^ v[a], 8);  \
-	v[c] = v[c] + v[d];             \
-	v[b] = ROTR32(v[b] ^ v[c], 7); }
-
 // state context
 typedef struct {
 	uint8_t b[64];                      // input buffer
