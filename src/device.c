@@ -3,6 +3,7 @@
 #include "noise.h"
 #include "cookie.h"
 #include <stdint.h>
+#include <inttypes.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -324,7 +325,9 @@ static void chipvpn_device_dashboard_peer(size_t rank, chipvpn_peer_t *peer, uin
 
 	if(state == DASHBOARD_ONLINE) {
 		chipvpn_device_dashboard_endpoint(peer, ep, sizeof(ep));
-		snprintf(hs, sizeof(hs), "%llus", (unsigned long long)((now - peer->keyring.curr.last_created) / 1000ULL));
+
+		uint64_t seconds = (now - peer->keyring.curr.last_created) / 1000ULL;
+		snprintf(hs, sizeof(hs), "%" PRIu64 "s", seconds);
 	} else {
 		snprintf(ep, sizeof(ep), "%s", dashboard_label[state]);
 	}

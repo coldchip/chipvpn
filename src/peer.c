@@ -12,7 +12,7 @@
 #include "cookie.h"
 #include "queue.h"
 
-chipvpn_peer_t *chipvpn_peer_create() {
+chipvpn_peer_t *chipvpn_peer_create(void) {
 	chipvpn_peer_t *peer = malloc(sizeof(chipvpn_peer_t));
 	if(!peer) {
 		return NULL;

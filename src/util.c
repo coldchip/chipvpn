@@ -139,7 +139,7 @@ uint64_t chipvpn_get_monotime(void) {
 	return 0ULL;
 }
 
-uint64_t chipvpn_get_realtime() {
+uint64_t chipvpn_get_realtime(void) {
 	struct timespec ts;
 
 	if(clock_gettime(CLOCK_REALTIME, &ts) == 0) {
@@ -151,7 +151,7 @@ uint64_t chipvpn_get_realtime() {
 
 static uint64_t cached_tick = 0ULL;
 
-uint64_t chipvpn_update_tick() {
+uint64_t chipvpn_update_tick(void) {
 	uint64_t now = chipvpn_get_monotime();
 	if(now > cached_tick) {
 		cached_tick = now;
@@ -160,7 +160,7 @@ uint64_t chipvpn_update_tick() {
 	return cached_tick;
 }
 
-uint64_t chipvpn_get_tick() {
+uint64_t chipvpn_get_tick(void) {
 	if(cached_tick == 0ULL) {
 		cached_tick = chipvpn_get_monotime();
 	}

@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <stdint.h>
+#include <inttypes.h>
 #include <stdbool.h>
 #include <string.h>
 #include <math.h>
@@ -268,8 +269,8 @@ static void test_random_runs(void) {
 	/* a run of length L or more starts somewhere with probability about n * 2^-L */
 	const uint64_t max_run = (uint64_t)log2(n) + 32;
 
-	printf("    runs z %.2f (accept |z| < %.0f), longest run %llu bits (accept < %llu)\n",
-		z, Z_LIMIT, (unsigned long long)longest, (unsigned long long)max_run);
+	printf("    runs z %.2f (accept |z| < %.0f), longest run %" PRIu64 " bits (accept < %" PRIu64 ")\n",
+		z, Z_LIMIT, longest, max_run);
 
 	TEST_ASSERT(fabs(z) < Z_LIMIT);
 	TEST_ASSERT(longest < max_run);
@@ -460,7 +461,7 @@ static void test_random_bit_distribution(void) {
 	/* render ASCII bell curve (# = observed, * = expected Binomial curve) */
 	for(int row = HEIGHT; row >= 1; row--) {
 		uint64_t tick = (uint64_t)llround(peak * (double)row / (double)HEIGHT);
-		printf("    %6llu | ", (unsigned long long)tick);
+		printf("    %6" PRIu64 " | ", tick);
 		for(int k = LO; k <= HI; k++) {
 			int obs_h = (int)llround((double)hist[k] / peak * (double)HEIGHT);
 			int exp_h = (int)llround(exp_bin[k] / peak * (double)HEIGHT);

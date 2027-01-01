@@ -1,5 +1,6 @@
 #include "log.h"
 #include "util.h"
+#include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -299,7 +300,7 @@ void chipvpn_log_write(int level, const char *fmt, ...) {
 
 	const bool valid_lvl = (level >= CHIPVPN_LOG_FATAL && level <= CHIPVPN_LOG_DEBUG);
 	const char *tag = valid_lvl ? g_level_tags[level] : "LOG";
-	const unsigned long long ts = chipvpn_get_realtime() / 1000ULL;
+	const uint64_t ts = chipvpn_get_realtime() / 1000ULL;
 
 	int n;
 	if(use_color) {
@@ -312,9 +313,9 @@ void chipvpn_log_write(int level, const char *fmt, ...) {
 		} else if(level == CHIPVPN_LOG_WARN) {
 			body_color = ANSI_YELLOW;
 		}
-		n = snprintf(buf, max_text + 1, ANSI_DIM "[%llu]" ANSI_RESET " %s[%s]" ANSI_RESET " %s", ts, tag_color, tag, body_color);
+		n = snprintf(buf, max_text + 1, ANSI_DIM "[%" PRIu64 "]" ANSI_RESET " %s[%s]" ANSI_RESET " %s", ts, tag_color, tag, body_color);
 	} else {
-		n = snprintf(buf, max_text + 1, "[%llu] [%s] ", ts, tag);
+		n = snprintf(buf, max_text + 1, "[%" PRIu64 "] [%s] ", ts, tag);
 	}
 
 	if(n > 0) {

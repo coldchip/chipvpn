@@ -14,7 +14,7 @@ static uint64_t chipvpn_overload_window     = 0ULL;
 static uint32_t chipvpn_overload_handshakes = 0U;
 static uint64_t chipvpn_overload_last       = 0ULL;
 
-bool chipvpn_cookie_count_handshake() {
+bool chipvpn_cookie_count_handshake(void) {
 	/* count how many handshakes in 1 second windows */
 	if(GTEQ(chipvpn_get_tick(), chipvpn_overload_window + 1000ULL)) {
 		chipvpn_overload_window     = chipvpn_get_tick();

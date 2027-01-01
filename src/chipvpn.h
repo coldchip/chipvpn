@@ -14,7 +14,7 @@ extern "C"
 #include "udp.h"
 #include "ipc.h"
 
-#define CHIPVPN_VERSION 300086ULL
+#define CHIPVPN_VERSION UINT64_C(300086)
 
 typedef struct {
 	chipvpn_device_t     device;

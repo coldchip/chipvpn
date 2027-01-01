@@ -102,7 +102,7 @@ typedef struct chipvpn_peer_t {
 	int ack_state;
 } chipvpn_peer_t;
 
-chipvpn_peer_t         *chipvpn_peer_create();
+chipvpn_peer_t         *chipvpn_peer_create(void);
 
 bool                    chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);
 bool                    chipvpn_peer_send_auth_reply(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);

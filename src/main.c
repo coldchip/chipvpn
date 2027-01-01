@@ -3,6 +3,7 @@
 #include <signal.h>
 #include <string.h>
 #include <stdio.h>
+#include <inttypes.h>
 #include <time.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -14,7 +15,7 @@
 
 volatile sig_atomic_t quit = 0;
 
-void chipvpn_terminate(int type) {
+static void chipvpn_terminate(int type) {
 	(void)type;
 
 	quit = 1;
@@ -58,7 +59,7 @@ static bool chipvpn_load_config(chipvpn_t *vpn, const char *path) {
 	return true;
 }
 
-int chipvpn_main(int argc, char const **argv) {
+static int chipvpn_main(int argc, char const **argv) {
 	srand((unsigned int)time(NULL));
 
 	signal(SIGINT, chipvpn_terminate);
@@ -136,7 +137,7 @@ int main(int argc, char const **argv) {
 	printf(" ╚═════╝╚═╝  ╚═╝╚═╝╚═╝       ╚═══╝  ╚═╝     ╚═╝  ╚═══╝\n");
 	printf("\n");
 
-	LOG_INFO("chipvpn v%llu\n", CHIPVPN_VERSION);
+	LOG_INFO("chipvpn v%" PRIu64 "\n", CHIPVPN_VERSION);
 	LOG_INFO("compiled on %s %s\n", __DATE__, __TIME__);
 
 	if(!(argc > 1 && argv[1] != NULL)) {
