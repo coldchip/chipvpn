@@ -35,4 +35,8 @@ echo "==> Building & running test_random (ASan)"
 "${CC}" "${CFLAGS[@]}" "${ROOT_DIR}/tests/test_random.c" "${LIB_SOURCES[@]}" -lm -o "${BUILD_DIR}/test_random"
 "${BUILD_DIR}/test_random"
 
-echo "==> All 5 test suites passed!"
+echo "==> Building & running test_timer (ASan + simulated clock)"
+"${CC}" "${CFLAGS[@]}" -Wl,--wrap=chipvpn_get_tick -Wl,--wrap=chipvpn_noise_produce_connect "${ROOT_DIR}/tests/test_timer.c" "${LIB_SOURCES[@]}" -o "${BUILD_DIR}/test_timer"
+"${BUILD_DIR}/test_timer"
+
+echo "==> All 6 test suites passed!"

@@ -33,12 +33,14 @@ LIB_SOURCES = \
 bin_PROGRAMS = chipvpn
 chipvpn_SOURCES = src/main.c $(LIB_SOURCES)
 
-check_PROGRAMS = tests/test_crypto tests/test_noise tests/test_network tests/test_protocol tests/test_random
+check_PROGRAMS = tests/test_crypto tests/test_noise tests/test_network tests/test_protocol tests/test_random tests/test_timer
 TESTS = $(check_PROGRAMS)
 
 tests_test_crypto_SOURCES   = tests/test_crypto.c $(LIB_SOURCES)
 tests_test_noise_SOURCES    = tests/test_noise.c $(LIB_SOURCES)
 tests_test_noise_LDFLAGS    = -Wl,--wrap=chipvpn_get_tick -Wl,--wrap=chipvpn_tai64n -Wl,--wrap=chipvpn_secure_random
+tests_test_timer_SOURCES    = tests/test_timer.c $(LIB_SOURCES)
+tests_test_timer_LDFLAGS    = -Wl,--wrap=chipvpn_get_tick -Wl,--wrap=chipvpn_noise_produce_connect
 tests_test_network_SOURCES  = tests/test_network.c $(LIB_SOURCES)
 tests_test_protocol_SOURCES = tests/test_protocol.c $(LIB_SOURCES)
 tests_test_random_SOURCES   = tests/test_random.c $(LIB_SOURCES)
