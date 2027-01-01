@@ -14,18 +14,18 @@ extern "C" {
 #define CHACHA20_NONCE_SIZE  12U
 #define XCHACHA20_NONCE_SIZE 24U
 
-#define U8V(v) ((uint8_t)(v) & (0xFF))
+#define U8V(v)  ((uint8_t)(v) & (0xFF))
 #define U16V(v) ((uint16_t)(v) & (0xFFFF))
 #define U32V(v) ((uint32_t)(v) & (0xFFFFFFFF))
 #define U64V(v) ((uint64_t)(v) & (0xFFFFFFFFFFFFFFFF))
 
-#define PACK4_LE(p) \
+#define PACK32_LE(p) \
 	(((uint32_t)((p)[0])     ) | \
 	((uint32_t)((p)[1]) <<  8) | \
 	((uint32_t)((p)[2]) << 16) | \
 	((uint32_t)((p)[3]) << 24))
 
-#define UNPACK4_LE(p, v) \
+#define UNPACK32_LE(p, v) \
 	do { \
 		(p)[0] = U8V((v)      ); \
 		(p)[1] = U8V((v) >>  8); \
@@ -33,8 +33,7 @@ extern "C" {
 		(p)[3] = U8V((v) >> 24); \
 	} while(0)
 
-#define ROTL32(v, n) \
-	(U32V((v) << (n)) | ((v) >> (32 - (n))))
+#define ROTL32(v, n) (U32V((v) << (n)) | ((v) >> (32 - (n))))
 
 #define ROTATE(v,c) (ROTL32(v,c))
 #define XOR(v,w) ((v) ^ (w))
@@ -52,11 +51,11 @@ typedef struct {
 	size_t position;
 } chacha20_t;
 
-void       chipvpn_chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *nonce);
-void       chipvpn_chacha20_set_counter(chacha20_t *ctx, uint32_t counter);
-void       chipvpn_chacha20_xcrypt_block(chacha20_t *ctx);
-void       chipvpn_chacha20_xcrypt(chacha20_t *ctx, uint8_t *bytes, size_t size);
-void       chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce);
+void chipvpn_chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *nonce);
+void chipvpn_chacha20_set_counter(chacha20_t *ctx, uint32_t counter);
+void chipvpn_chacha20_xcrypt_block(chacha20_t *ctx);
+void chipvpn_chacha20_xcrypt(chacha20_t *ctx, uint8_t *bytes, size_t size);
+void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce);
 
 #ifdef __cplusplus 
 }

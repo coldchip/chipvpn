@@ -5,18 +5,18 @@ void chipvpn_chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *n
 	ctx->state[1]  = 0x3320646e; /* nd 3 */
 	ctx->state[2]  = 0x79622d32; /* 2-by */
 	ctx->state[3]  = 0x6b206574; /* te k */
-	ctx->state[4]  = PACK4_LE(key + 0 * 4);
-	ctx->state[5]  = PACK4_LE(key + 1 * 4);
-	ctx->state[6]  = PACK4_LE(key + 2 * 4);
-	ctx->state[7]  = PACK4_LE(key + 3 * 4);
-	ctx->state[8]  = PACK4_LE(key + 4 * 4);
-	ctx->state[9]  = PACK4_LE(key + 5 * 4);
-	ctx->state[10] = PACK4_LE(key + 6 * 4);
-	ctx->state[11] = PACK4_LE(key + 7 * 4);
+	ctx->state[4]  = PACK32_LE(key + 0 * 4);
+	ctx->state[5]  = PACK32_LE(key + 1 * 4);
+	ctx->state[6]  = PACK32_LE(key + 2 * 4);
+	ctx->state[7]  = PACK32_LE(key + 3 * 4);
+	ctx->state[8]  = PACK32_LE(key + 4 * 4);
+	ctx->state[9]  = PACK32_LE(key + 5 * 4);
+	ctx->state[10] = PACK32_LE(key + 6 * 4);
+	ctx->state[11] = PACK32_LE(key + 7 * 4);
 	ctx->state[12] = 0u;
-	ctx->state[13] = PACK4_LE(nonce + 0 * 4);
-	ctx->state[14] = PACK4_LE(nonce + 1 * 4);
-	ctx->state[15] = PACK4_LE(nonce + 2 * 4);
+	ctx->state[13] = PACK32_LE(nonce + 0 * 4);
+	ctx->state[14] = PACK32_LE(nonce + 1 * 4);
+	ctx->state[15] = PACK32_LE(nonce + 2 * 4);
 
 	ctx->position = 0;
 }
@@ -43,7 +43,7 @@ void chipvpn_chacha20_xcrypt_block(chacha20_t *ctx) {
 
 	for(int i = 0; i < 16; i++) {
 		uint32_t res = PLUS(x[i], ctx->state[i]);
-		UNPACK4_LE(ctx->keystream + (i * 4), res);
+		UNPACK32_LE(ctx->keystream + (i * 4), res);
 	}
 
 	ctx->state[12] = PLUS(ctx->state[12], 1);
@@ -76,7 +76,7 @@ void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce) {
 
 	/* same state as chacha20, except the 16 byte nonce also fills the counter word */
 	chipvpn_chacha20_init(&ctx, key, nonce + 4);
-	chipvpn_chacha20_set_counter(&ctx, PACK4_LE(nonce));
+	chipvpn_chacha20_set_counter(&ctx, PACK32_LE(nonce));
 
 	uint32_t *x = ctx.state;
 
@@ -93,7 +93,7 @@ void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce) {
 
 	/* output the first and last rows, without the feed-forward */
 	for(int i = 0; i < 4; i++) {
-		UNPACK4_LE(out + (i * 4), x[i]);
-		UNPACK4_LE(out + 16 + (i * 4), x[12 + i]);
+		UNPACK32_LE(out + (i * 4), x[i]);
+		UNPACK32_LE(out + 16 + (i * 4), x[12 + i]);
 	}
 }

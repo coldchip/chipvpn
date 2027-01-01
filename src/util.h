@@ -23,42 +23,39 @@ extern "C"
 
 #define TAI64N_SIZE 12U
 
-#define _U8C(v) (v##U)
-#define _U8V(v) ((uint8_t)(v) & _U8C(0xFF))
-
-#define U64TO8_BIG(p, v) \
+#define UNPACK64_BE(p, v) \
 do { \
-	(p)[7] = _U8V((v)      ); \
-	(p)[6] = _U8V((v) >>  8); \
-	(p)[5] = _U8V((v) >> 16); \
-	(p)[4] = _U8V((v) >> 24); \
-	(p)[3] = _U8V((v) >> 32); \
-	(p)[2] = _U8V((v) >> 40); \
-	(p)[1] = _U8V((v) >> 48); \
-	(p)[0] = _U8V((v) >> 56); \
+	(p)[7] = (uint8_t)(v); \
+	(p)[6] = (uint8_t)((v) >>  8); \
+	(p)[5] = (uint8_t)((v) >> 16); \
+	(p)[4] = (uint8_t)((v) >> 24); \
+	(p)[3] = (uint8_t)((v) >> 32); \
+	(p)[2] = (uint8_t)((v) >> 40); \
+	(p)[1] = (uint8_t)((v) >> 48); \
+	(p)[0] = (uint8_t)((v) >> 56); \
 } while (0)
 
-#define U32TO8_BIG(p, v) \
+#define UNPACK32_BE(p, v) \
 do { \
-	(p)[3] = _U8V((v)      ); \
-	(p)[2] = _U8V((v) >>  8); \
-	(p)[1] = _U8V((v) >> 16); \
-	(p)[0] = _U8V((v) >> 24); \
+	(p)[3] = (uint8_t)(v); \
+	(p)[2] = (uint8_t)((v) >>  8); \
+	(p)[1] = (uint8_t)((v) >> 16); \
+	(p)[0] = (uint8_t)((v) >> 24); \
 } while (0)
 
-char        *chipvpn_strdup(const char *s);
-char        *chipvpn_read_file(const char *file);
-char        *chipvpn_sgets(char *buf, int n, const char **str);
-const char  *chipvpn_format_bytes(uint64_t bytes);
-bool         chipvpn_secure_random(uint8_t *buf, int size);
-bool         chipvpn_run_command(const char *command);
-uint64_t     chipvpn_get_monotime(void);
-uint64_t     chipvpn_get_realtime(void);
-uint64_t     chipvpn_update_tick(void);
-uint64_t     chipvpn_get_tick(void);
-int          chipvpn_secure_memcmp(const void *a, const void *b, size_t size);
-void         chipvpn_secure_zero(void *v, size_t n);
-void         chipvpn_tai64n(uint8_t *output);
+char                  *chipvpn_strdup(const char *s);
+char                  *chipvpn_read_file(const char *file);
+char                  *chipvpn_sgets(char *buf, int n, const char **str);
+const char            *chipvpn_format_bytes(uint64_t bytes);
+bool                   chipvpn_secure_random(uint8_t *buf, int size);
+bool                   chipvpn_run_command(const char *command);
+uint64_t               chipvpn_get_monotime(void);
+uint64_t               chipvpn_get_realtime(void);
+uint64_t               chipvpn_update_tick(void);
+uint64_t               chipvpn_get_tick(void);
+int                    chipvpn_secure_memcmp(const void *a, const void *b, size_t size);
+void                   chipvpn_secure_zero(void *v, size_t n);
+void                   chipvpn_tai64n(uint8_t *output);
 
 static inline void chipvpn_wipe_mem_32(uint8_t (*key)[32]) {
 	chipvpn_secure_zero(key, 32);

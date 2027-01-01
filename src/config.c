@@ -1,8 +1,5 @@
-#define _GNU_SOURCE
-
 #include <stdio.h>
 #include <string.h>
-#include <sched.h>
 #include <stdlib.h>
 #include "log.h"
 #include "peer.h"
@@ -135,24 +132,6 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 		}
 
 		if(section == COMMAND_DEVICE_SECTION) {
-			if(strcmp(key, "cpu") == 0) {
-				int cpu;
-				if(sscanf(value, "%i", &cpu) != 1 || cpu < 0 || cpu >= CPU_SETSIZE) {
-					LOG_FATAL("failed to parse cpu [%s]", value);
-					return;
-				}
-
-				cpu_set_t set;
-				CPU_ZERO(&set);
-				CPU_SET(cpu, &set);
-
-				if(sched_setaffinity(0, sizeof(set), &set) != 0) {
-					LOG_FATAL("failed to set cpu affinity [%i]", cpu);
-					return;
-				}
-				continue;
-			}
-
 			if(strcmp(key, "name") == 0) {
 				char name[IF_NAMESIZE + 1];
 				if(sscanf(value, "%16[^\n]", name) != 1) {

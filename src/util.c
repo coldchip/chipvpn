@@ -197,6 +197,6 @@ void chipvpn_tai64n(uint8_t *output) {
 	uint64_t seconds = 0x400000000000000aULL + (millis / 1000);
 	uint32_t nanos = (uint32_t)((millis % 1000) * 1000000ULL) & ~0x00FFFFFFu;
 
-	U64TO8_BIG(output + 0, seconds);
-	U32TO8_BIG(output + 8, nanos);
+	UNPACK64_BE(output + 0, seconds);
+	UNPACK32_BE(output + 8, nanos);
 }
