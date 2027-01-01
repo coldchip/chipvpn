@@ -165,8 +165,8 @@ int chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *pa
 	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 
 	chipvpn_secure_zero(packet, sizeof(*packet));
-	packet->type  = CHIPVPN_PACKET_COOKIE;
-	packet->index = htole32(index);
+	packet->type           = CHIPVPN_PACKET_COOKIE;
+	packet->receiver_index = htole32(index);
 
 	if(!chipvpn_secure_random(packet->nonce, sizeof(packet->nonce))) {
 		return CHIPVPN_COOKIE_ERR_RNG;
@@ -190,7 +190,7 @@ int chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, 
 	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 	uint8_t cookie[CHIPVPN_COOKIE_SIZE];
 
-	uint32_t index = le32toh(packet->index);
+	uint32_t index = le32toh(packet->receiver_index);
 
 	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_handshake(device, index);
 	if(!peer)       peer = chipvpn_device_lookup_peer_by_index(device, NULL, index);

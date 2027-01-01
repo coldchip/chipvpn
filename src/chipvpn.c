@@ -191,7 +191,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	}
 
 	chipvpn_packet_data_t *header       = (chipvpn_packet_data_t*)buffer;
-	uint32_t               index        = le32toh(header->index);
+	uint32_t               index        = le32toh(header->receiver_index);
 	uint64_t               counter      = le64toh(header->counter);
 	uint8_t               *payload      = header->payload;
 	size_t                 payload_size = CHACHA20_POLY1305_DEC_LEN(size - sizeof(*header));
@@ -338,9 +338,9 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		peer->keyring.curr.counter++;
 
 		chipvpn_packet_data_t header = {
-			.type    = CHIPVPN_PACKET_DATA,
-			.index   = htole32(peer->keyring.curr.outbound.id),
-			.counter = htole64(peer->keyring.curr.counter)
+			.type           = CHIPVPN_PACKET_DATA,
+			.receiver_index = htole32(peer->keyring.curr.outbound.id),
+			.counter        = htole64(peer->keyring.curr.counter)
 		};
 
 		/* attempt to encrypt packet in place, the tag goes after the padded data */

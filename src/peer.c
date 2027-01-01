@@ -78,9 +78,9 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 	peer->keyring.curr.counter++;
 
 	chipvpn_packet_data_t header = {
-		.type    = CHIPVPN_PACKET_DATA,
-		.index   = htole32(peer->keyring.curr.outbound.id),
-		.counter = htole64(peer->keyring.curr.counter)
+		.type           = CHIPVPN_PACKET_DATA,
+		.receiver_index = htole32(peer->keyring.curr.outbound.id),
+		.counter        = htole64(peer->keyring.curr.counter)
 	};
 
 	/* an empty payload, encrypted it is only its tag */
