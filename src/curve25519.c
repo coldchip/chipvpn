@@ -691,7 +691,7 @@ static void fmonty(int64_t *x2, int64_t *z2,  /* output 2Q */
  * reduced-degree form: the values in a[10..19] or b[10..19] aren't swapped,
  * and all all values in a[0..9],b[0..9] must have magnitude less than
  * INT32_MAX. */
-static void swap_conditional(int64_t a[19], int64_t b[19], int64_t iswap) {
+static void swap_conditional(int64_t *a, int64_t *b, int64_t iswap) {
 	unsigned i;
 	const int32_t swap = (int32_t) -iswap;
 

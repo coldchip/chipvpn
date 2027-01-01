@@ -58,7 +58,7 @@ static bool chipvpn_load_config(chipvpn_t *vpn, const char *path) {
 	return true;
 }
 
-int chipvpn_main(int argc, char const *argv[]) {
+int chipvpn_main(int argc, char const **argv) {
 	srand((unsigned int)time(NULL));
 
 	signal(SIGINT, chipvpn_terminate);
@@ -126,7 +126,7 @@ int chipvpn_main(int argc, char const *argv[]) {
 	return 0;
 }
 
-int main(int argc, char const *argv[]) {
+int main(int argc, char const **argv) {
 	printf("\n");
 	printf(" ██████╗██╗  ██╗██╗██████╗ ██╗   ██╗██████╗ ███╗   ██╗\n");
 	printf("██╔════╝██║  ██║██║██╔══██╗██║   ██║██╔══██╗████╗  ██║\n");
