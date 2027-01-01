@@ -26,7 +26,6 @@ extern "C"
 #define LT(test, a) (test < a)
 #define GTEQ(test, a) (test >= a)
 #define LTEQ(test, a) (test <= a)
-#define BETWEEN(test, a, b) (GTEQ(test, a) && LTEQ(test, b))
 
 #define TAI64N_SIZE 12U
 

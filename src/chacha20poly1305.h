@@ -1,6 +1,8 @@
 #ifndef CHACHA20POLY1305_H
 #define CHACHA20POLY1305_H
 
+#include "poly1305.h"
+
 #ifdef __cplusplus
 extern "C"
 {

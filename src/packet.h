@@ -43,51 +43,6 @@ typedef struct __attribute__((packed)) {
 	uint8_t  dst_addr[16];
 } ipv6_hdr_t;
 
-typedef struct __attribute__((__packed__)) {
-	uint16_t src;
-	uint16_t dst;
-	uint32_t seq;
-	uint32_t ack_seq;
-#  if __BYTE_ORDER == __LITTLE_ENDIAN
-	uint16_t res1:4;
-	uint16_t doff:4;
-	uint16_t fin:1;
-	uint16_t syn:1;
-	uint16_t rst:1;
-	uint16_t psh:1;
-	uint16_t ack:1;
-	uint16_t urg:1;
-	uint16_t res2:2;
-#  elif __BYTE_ORDER == __BIG_ENDIAN
-	uint16_t doff:4;
-	uint16_t res1:4;
-	uint16_t res2:2;
-	uint16_t urg:1;
-	uint16_t ack:1;
-	uint16_t psh:1;
-	uint16_t rst:1;
-	uint16_t syn:1;
-	uint16_t fin:1;
-#  else
-#	error "Please fix <bits/endian.h>"
-#  endif
-	uint16_t window;
-	uint16_t check;
-	uint16_t urg_ptr;
-} tcp_hdr_t;
-
-typedef struct {
-	uint16_t src;
-	uint16_t dst;
-	uint16_t len;
-	uint16_t check;
-} udp_hdr_t;
-
-typedef struct {
-	uint16_t src;
-	uint16_t dst;
-} udp_tcp_port_t;
-
 #define CHIPVPN_COOKIE_SIZE 16U
 
 enum {

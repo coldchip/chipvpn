@@ -30,7 +30,6 @@ extern "C"
 #define IFF_TUN 0x0001
 #define IFF_NO_PI 0x1000
 #define TUNSETIFF _IOW('T', 202, int)
-#define TUNSETPERSIST _IOW('T', 203, int)
 #endif
 
 /* a peer that is still due after it was serviced couldn't send, it is serviced again this much later */

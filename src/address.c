@@ -21,40 +21,6 @@ bool chipvpn_address_set_ip(chipvpn_address_t *address, const char *ip) {
 	return false;
 }
 
-bool chipvpn_address_network_match(chipvpn_address_t *network, chipvpn_address_t *address) {
-	if(network->type != address->type) {
-		return false;
-	}
-
-	if(network->prefix == 0) {
-		return true;
-	}
-
-	if(network->type == CHIPVPN_ADDRESS_IPV4) {
-		return !((address->ipv4 ^ network->ipv4) & htonl(0xFFFFFFFFu << (32 - network->prefix)));
-	}
-
-	if(network->type == CHIPVPN_ADDRESS_IPV6) {
-		uint8_t bytes = network->prefix / 8;
-		uint8_t bits  = network->prefix % 8;
-
-		if(bytes > 0 && memcmp(network->ipv6, address->ipv6, bytes) != 0) {
-			return false;
-		}
-
-		if(bits > 0) {
-			uint8_t mask = (uint8_t)(0xFF << (8 - bits));
-			if((network->ipv6[bytes] ^ address->ipv6[bytes]) & mask) {
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	return false;
-}
-
 bool chipvpn_address_endpoint_match(chipvpn_address_t *left, chipvpn_address_t *right) {
 	if(left->type != right->type || left->port != right->port) {
 		return false;

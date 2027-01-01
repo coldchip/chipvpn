@@ -60,8 +60,6 @@ static bool chipvpn_load_config(chipvpn_t *vpn, const char *path) {
 }
 
 static int chipvpn_main(int argc, char const **argv) {
-	srand((unsigned int)time(NULL));
-
 	signal(SIGINT, chipvpn_terminate);
 	signal(SIGTERM, chipvpn_terminate);
 	signal(SIGPIPE, SIG_IGN);

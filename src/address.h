@@ -28,7 +28,6 @@ typedef struct {
 } chipvpn_address_t;
 
 bool           chipvpn_address_set_ip(chipvpn_address_t *address, const char *ip);
-bool           chipvpn_address_network_match(chipvpn_address_t *network, chipvpn_address_t *address);
 bool           chipvpn_address_endpoint_match(chipvpn_address_t *left, chipvpn_address_t *right);
 const char    *chipvpn_address_to_char(chipvpn_address_t *address);     
 
