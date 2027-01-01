@@ -14,6 +14,7 @@ typedef uint16_t chacha20_u16x8_t __attribute__((vector_size(16)));
 #else
 #define CHACHA20_SHUFFLE(a, b, ...) __builtin_shuffle(a, b, (__typeof__(a)){__VA_ARGS__})
 #endif
+#endif
 
 /* one block at a time */
 static inline void chipvpn_chacha20_qr(uint32_t *x, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
@@ -49,6 +50,7 @@ static void chipvpn_chacha20_xor_block(const uint32_t *state, uint8_t *bytes) {
 	}
 }
 
+#ifdef CHIPVPN_CHACHA20_X4
 static inline chacha20_u32x4_t chipvpn_chacha20_rotl_x4(chacha20_u32x4_t v, unsigned int n) {
 	return (v << n) | (v >> (32U - n));
 }
