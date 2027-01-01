@@ -41,7 +41,8 @@ extern "C"
 #define poly1305_block_size 16U
 
 /* 17 + sizeof(size_t) + 8*sizeof(uint64_t) */
-typedef struct poly1305_state_internal_t {
+/* may_alias: the state is stored in poly1305_ctx_t's opaque bytes, which have a different type */
+typedef struct __attribute__((may_alias)) poly1305_state_internal_t {
 	uint64_t r[3];
 	uint64_t h[3];
 	uint64_t pad[2];
@@ -55,8 +56,8 @@ void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	uint64_t t0, t1;
 
 	/* r &= 0xffffffc0ffffffc0ffffffc0fffffff */
-	t0 = PACK64_LE(&key[0]);
-	t1 = PACK64_LE(&key[8]);
+	t0 = chipvpn_load64le(&key[0]);
+	t1 = chipvpn_load64le(&key[8]);
 
 	st->r[0] = ( t0                    ) & 0xffc0fffffff;
 	st->r[1] = ((t0 >> 44) | (t1 << 20)) & 0xfffffc0ffff;
@@ -68,8 +69,8 @@ void chipvpn_poly1305_init(poly1305_ctx_t *ctx, const uint8_t *key) {
 	st->h[2] = 0;
 
 	/* save pad for later */
-	st->pad[0] = PACK64_LE(&key[16]);
-	st->pad[1] = PACK64_LE(&key[24]);
+	st->pad[0] = chipvpn_load64le(&key[16]);
+	st->pad[1] = chipvpn_load64le(&key[24]);
 
 	st->leftover = 0;
 	st->final = 0;
@@ -98,8 +99,8 @@ static void poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, siz
 		uint64_t t0,t1;
 
 		/* h += m[i] */
-		t0 = PACK64_LE(&m[0]);
-		t1 = PACK64_LE(&m[8]);
+		t0 = chipvpn_load64le(&m[0]);
+		t1 = chipvpn_load64le(&m[8]);
 
 		h0 += (( t0                    ) & 0xfffffffffff);
 		h1 += (((t0 >> 44) | (t1 << 20)) & 0xfffffffffff);
@@ -184,8 +185,8 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(poly1305_ctx_t *ctx, uint8_t *mac
 	h0 = ((h0      ) | (h1 << 44));
 	h1 = ((h1 >> 20) | (h2 << 24));
 
-	UNPACK64_LE(&mac[0], h0);
-	UNPACK64_LE(&mac[8], h1);
+	chipvpn_store64le(&mac[0], h0);
+	chipvpn_store64le(&mac[8], h1);
 
 	/* zero out the state */
 	st->h[0] = 0;

@@ -3,16 +3,16 @@
 #include <string.h>
 
 // Mixing function G.
-
-#define B2S_G(a, b, c, d, x, y) {   \
-	v[a] = v[a] + v[b] + x;         \
-	v[d] = rotr32(v[d] ^ v[a], 16); \
-	v[c] = v[c] + v[d];             \
-	v[b] = rotr32(v[b] ^ v[c], 12); \
-	v[a] = v[a] + v[b] + y;         \
-	v[d] = rotr32(v[d] ^ v[a], 8);  \
-	v[c] = v[c] + v[d];             \
-	v[b] = rotr32(v[b] ^ v[c], 7); }
+static inline void chipvpn_blake2s_g(uint32_t *v, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t y) {
+	v[a] = v[a] + v[b] + x;
+	v[d] = chipvpn_rotr32(v[d] ^ v[a], 16);
+	v[c] = v[c] + v[d];
+	v[b] = chipvpn_rotr32(v[b] ^ v[c], 12);
+	v[a] = v[a] + v[b] + y;
+	v[d] = chipvpn_rotr32(v[d] ^ v[a], 8);
+	v[c] = v[c] + v[d];
+	v[b] = chipvpn_rotr32(v[b] ^ v[c], 7);
+}
 
 // Initialization Vector.
 static const uint32_t blake2s_iv[8] = {
@@ -51,17 +51,17 @@ static void blake2s_compress(blake2s_ctx_t *ctx, int last) {
 	}
 
 	for(i = 0; i < 16; i++)            // get little-endian words
-		m[i] = PACK32_LE(&ctx->b[4 * i]);
+		m[i] = chipvpn_load32le(&ctx->b[4 * i]);
 
 	for(i = 0; i < 10; i++) {          // ten rounds
-		B2S_G(0, 4,  8, 12, m[sigma[i][ 0]], m[sigma[i][ 1]]);
-		B2S_G(1, 5,  9, 13, m[sigma[i][ 2]], m[sigma[i][ 3]]);
-		B2S_G(2, 6, 10, 14, m[sigma[i][ 4]], m[sigma[i][ 5]]);
-		B2S_G(3, 7, 11, 15, m[sigma[i][ 6]], m[sigma[i][ 7]]);
-		B2S_G(0, 5, 10, 15, m[sigma[i][ 8]], m[sigma[i][ 9]]);
-		B2S_G(1, 6, 11, 12, m[sigma[i][10]], m[sigma[i][11]]);
-		B2S_G(2, 7,  8, 13, m[sigma[i][12]], m[sigma[i][13]]);
-		B2S_G(3, 4,  9, 14, m[sigma[i][14]], m[sigma[i][15]]);
+		chipvpn_blake2s_g(v, 0, 4,  8, 12, m[sigma[i][ 0]], m[sigma[i][ 1]]);
+		chipvpn_blake2s_g(v, 1, 5,  9, 13, m[sigma[i][ 2]], m[sigma[i][ 3]]);
+		chipvpn_blake2s_g(v, 2, 6, 10, 14, m[sigma[i][ 4]], m[sigma[i][ 5]]);
+		chipvpn_blake2s_g(v, 3, 7, 11, 15, m[sigma[i][ 6]], m[sigma[i][ 7]]);
+		chipvpn_blake2s_g(v, 0, 5, 10, 15, m[sigma[i][ 8]], m[sigma[i][ 9]]);
+		chipvpn_blake2s_g(v, 1, 6, 11, 12, m[sigma[i][10]], m[sigma[i][11]]);
+		chipvpn_blake2s_g(v, 2, 7,  8, 13, m[sigma[i][12]], m[sigma[i][13]]);
+		chipvpn_blake2s_g(v, 3, 4,  9, 14, m[sigma[i][14]], m[sigma[i][15]]);
 	}
 
 	for(i = 0; i < 8; ++i ) {

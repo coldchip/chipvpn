@@ -2,10 +2,10 @@
 #include "util.h"
 
 static inline void chipvpn_chacha20_qr(uint32_t *x, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
-	x[a] += x[b]; x[d] = rotl32(x[d] ^ x[a], 16U);
-	x[c] += x[d]; x[b] = rotl32(x[b] ^ x[c], 12U);
-	x[a] += x[b]; x[d] = rotl32(x[d] ^ x[a],  8U);
-	x[c] += x[d]; x[b] = rotl32(x[b] ^ x[c],  7U);
+	x[a] += x[b]; x[d] = chipvpn_rotl32(x[d] ^ x[a], 16U);
+	x[c] += x[d]; x[b] = chipvpn_rotl32(x[b] ^ x[c], 12U);
+	x[a] += x[b]; x[d] = chipvpn_rotl32(x[d] ^ x[a],  8U);
+	x[c] += x[d]; x[b] = chipvpn_rotl32(x[b] ^ x[c],  7U);
 }
 
 void chipvpn_chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *nonce) {
@@ -13,18 +13,18 @@ void chipvpn_chacha20_init(chacha20_t *ctx, const uint8_t *key, const uint8_t *n
 	ctx->state[1]  = 0x3320646e; /* nd 3 */
 	ctx->state[2]  = 0x79622d32; /* 2-by */
 	ctx->state[3]  = 0x6b206574; /* te k */
-	ctx->state[4]  = PACK32_LE(key + 0 * 4);
-	ctx->state[5]  = PACK32_LE(key + 1 * 4);
-	ctx->state[6]  = PACK32_LE(key + 2 * 4);
-	ctx->state[7]  = PACK32_LE(key + 3 * 4);
-	ctx->state[8]  = PACK32_LE(key + 4 * 4);
-	ctx->state[9]  = PACK32_LE(key + 5 * 4);
-	ctx->state[10] = PACK32_LE(key + 6 * 4);
-	ctx->state[11] = PACK32_LE(key + 7 * 4);
+	ctx->state[4]  = chipvpn_load32le(key + 0 * 4);
+	ctx->state[5]  = chipvpn_load32le(key + 1 * 4);
+	ctx->state[6]  = chipvpn_load32le(key + 2 * 4);
+	ctx->state[7]  = chipvpn_load32le(key + 3 * 4);
+	ctx->state[8]  = chipvpn_load32le(key + 4 * 4);
+	ctx->state[9]  = chipvpn_load32le(key + 5 * 4);
+	ctx->state[10] = chipvpn_load32le(key + 6 * 4);
+	ctx->state[11] = chipvpn_load32le(key + 7 * 4);
 	ctx->state[12] = 0u;
-	ctx->state[13] = PACK32_LE(nonce + 0 * 4);
-	ctx->state[14] = PACK32_LE(nonce + 1 * 4);
-	ctx->state[15] = PACK32_LE(nonce + 2 * 4);
+	ctx->state[13] = chipvpn_load32le(nonce + 0 * 4);
+	ctx->state[14] = chipvpn_load32le(nonce + 1 * 4);
+	ctx->state[15] = chipvpn_load32le(nonce + 2 * 4);
 
 	ctx->position = 0;
 }
@@ -51,7 +51,7 @@ void chipvpn_chacha20_xcrypt_block(chacha20_t *ctx) {
 
 	for(int i = 0; i < 16; i++) {
 		uint32_t res = x[i] + ctx->state[i];
-		UNPACK32_LE(ctx->keystream + (i * 4), res);
+		chipvpn_store32le(ctx->keystream + (i * 4), res);
 	}
 
 	ctx->state[12] += 1;
@@ -84,7 +84,7 @@ void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce) {
 
 	/* same state as chacha20, except the 16 byte nonce also fills the counter word */
 	chipvpn_chacha20_init(&ctx, key, nonce + 4);
-	chipvpn_chacha20_set_counter(&ctx, PACK32_LE(nonce));
+	chipvpn_chacha20_set_counter(&ctx, chipvpn_load32le(nonce));
 
 	uint32_t *x = ctx.state;
 
@@ -101,7 +101,7 @@ void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce) {
 
 	/* output the first and last rows, without the feed-forward */
 	for(int i = 0; i < 4; i++) {
-		UNPACK32_LE(out + (i * 4), x[i]);
-		UNPACK32_LE(out + 16 + (i * 4), x[12 + i]);
+		chipvpn_store32le(out + (i * 4), x[i]);
+		chipvpn_store32le(out + 16 + (i * 4), x[12 + i]);
 	}
 }
