@@ -1,8 +1,21 @@
 #include "chacha20.h"
 #include "util.h"
 
-/* one block at a time */
+/* four blocks at a time, in sse2 or neon registers: lane k of a vector belongs to block k */
+#if (defined(__SSE2__) || defined(__ARM_NEON)) && defined(CHIPVPN_NATIVE_LE)
+#define CHIPVPN_CHACHA20_X4
 
+typedef uint32_t chacha20_u32x4_t __attribute__((vector_size(16)));
+typedef uint16_t chacha20_u16x8_t __attribute__((vector_size(16)));
+
+/* gcc before 12 only has __builtin_shuffle, clang only has __builtin_shufflevector */
+#ifdef __clang__
+#define CHACHA20_SHUFFLE(a, b, ...) __builtin_shufflevector(a, b, __VA_ARGS__)
+#else
+#define CHACHA20_SHUFFLE(a, b, ...) __builtin_shuffle(a, b, (__typeof__(a)){__VA_ARGS__})
+#endif
+
+/* one block at a time */
 static inline void chipvpn_chacha20_qr(uint32_t *x, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
 	x[a] += x[b]; x[d] = chipvpn_rotl32(x[d] ^ x[a], 16U);
 	x[c] += x[d]; x[b] = chipvpn_rotl32(x[b] ^ x[c], 12U);
@@ -35,21 +48,6 @@ static void chipvpn_chacha20_xor_block(const uint32_t *state, uint8_t *bytes) {
 		chipvpn_store32le(p, chipvpn_load32le(p) ^ (x[i] + state[i]));
 	}
 }
-
-/* four blocks at a time, in sse2 or neon registers: lane k of a vector belongs to block k */
-
-#if (defined(__SSE2__) || defined(__ARM_NEON)) && defined(CHIPVPN_NATIVE_LE)
-#define CHIPVPN_CHACHA20_X4
-
-typedef uint32_t chacha20_u32x4_t __attribute__((vector_size(16)));
-typedef uint16_t chacha20_u16x8_t __attribute__((vector_size(16)));
-
-/* gcc before 12 only has __builtin_shuffle, clang only has __builtin_shufflevector */
-#ifdef __clang__
-#define CHACHA20_SHUFFLE(a, b, ...) __builtin_shufflevector(a, b, __VA_ARGS__)
-#else
-#define CHACHA20_SHUFFLE(a, b, ...) __builtin_shuffle(a, b, (__typeof__(a)){__VA_ARGS__})
-#endif
 
 static inline chacha20_u32x4_t chipvpn_chacha20_rotl_x4(chacha20_u32x4_t v, unsigned int n) {
 	return (v << n) | (v >> (32U - n));

@@ -11,6 +11,12 @@ extern "C"
 {
 #endif
 
+#if (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) || defined(_WIN32)
+#define CHIPVPN_NATIVE_LE 1
+#elif defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define CHIPVPN_NATIVE_BE 1
+#endif
+
 #define SECURE32 __attribute__((cleanup(chipvpn_wipe_mem_32)))
 
 #define MIN(x, y) (((x) < (y)) ? (x) : (y))
@@ -33,12 +39,6 @@ static inline uint32_t chipvpn_rotr32(uint32_t v, unsigned int n) {
 	n &= 31U;
 	return (v >> n) | (v << ((32U - n) & 31U));
 }
-
-#if (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) || defined(_WIN32)
-#define CHIPVPN_NATIVE_LE 1
-#elif defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-#define CHIPVPN_NATIVE_BE 1
-#endif
 
 static inline uint32_t chipvpn_load32le(const uint8_t *src) {
 #ifdef CHIPVPN_NATIVE_LE
