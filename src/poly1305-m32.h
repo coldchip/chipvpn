@@ -6,13 +6,7 @@ extern "C"
 {
 #endif
 
-#if defined(_MSC_VER)
-	#define POLY1305_NOINLINE __declspec(noinline)
-#elif defined(__GNUC__)
-	#define POLY1305_NOINLINE __attribute__((noinline))
-#else
-	#define POLY1305_NOINLINE
-#endif
+#define POLY1305_NOINLINE __attribute__((noinline))
 
 #define poly1305_block_size 16U
 
