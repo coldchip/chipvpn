@@ -34,7 +34,7 @@ static void test_chacha20_rfc8439(void) {
 	uint8_t buf[sizeof(plain) - 1];
 	memcpy(buf, plain, sizeof(buf));
 
-	chacha20_t ctx;
+	chipvpn_chacha20_t ctx;
 	chipvpn_chacha20_init(&ctx, key, nonce);
 	chipvpn_chacha20_set_counter(&ctx, 1);
 	chipvpn_chacha20_xcrypt(&ctx, buf, sizeof(buf));
@@ -58,7 +58,7 @@ static void test_chacha20_streaming_chunks(void) {
 		chunked[i] = (uint8_t)(i & 0xFFU);
 	}
 
-	chacha20_t ctx1, ctx2;
+	chipvpn_chacha20_t ctx1, ctx2;
 	chipvpn_chacha20_init(&ctx1, key, nonce);
 	chipvpn_chacha20_xcrypt(&ctx1, oneshot, sizeof(oneshot));
 
@@ -136,44 +136,44 @@ static void test_chacha20_poly1305_aead(void) {
 
 	/* in place: the tag lands after the ciphertext */
 	memcpy(buf, msg, n);
-	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_encrypt(key, buf, buf, n, 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(chipvpn_chacha20_poly1305_encrypt(key, buf, buf, n, 77ULL, aad, sizeof(aad)));
 	TEST_ASSERT(memcmp(buf, msg, n) != 0);
 
 	/* from one buffer into another gives the same bytes */
 	uint8_t copy[sizeof(buf)];
-	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_encrypt(key, copy, (const uint8_t *)msg, n, 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(chipvpn_chacha20_poly1305_encrypt(key, copy, (const uint8_t *)msg, n, 77ULL, aad, sizeof(aad)));
 	TEST_ASSERT(memcmp(copy, buf, sizeof(buf)) == 0);
 
 	/* reject tampered tag, AAD, counter, or ciphertext */
 	mac[0] ^= 0x01;
-	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
 	mac[0] ^= 0x01;
 
 	aad[3] ^= 0x80;
-	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
 	aad[3] ^= 0x80;
 
-	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 78ULL, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 78ULL, aad, sizeof(aad)));
 
 	buf[5] ^= 0x40;
-	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
 	buf[5] ^= 0x40;
 
 	/* shorter than a tag, nothing to decrypt */
-	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, buf, POLY1305_MAC_SIZE - 1, 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_chacha20_poly1305_decrypt(key, buf, buf, POLY1305_MAC_SIZE - 1, 77ULL, aad, sizeof(aad)));
 
 	/* a failed decrypt into another buffer leaves it alone */
 	uint8_t out[sizeof(msg) - 1];
 	memset(out, 0xee, sizeof(out));
-	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, out, buf, sizeof(buf), 78ULL, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_chacha20_poly1305_decrypt(key, out, buf, sizeof(buf), 78ULL, aad, sizeof(aad)));
 	for(size_t i = 0; i < sizeof(out); i++) {
 		TEST_ASSERT(out[i] == 0xee);
 	}
 
 	/* valid decrypt, into another buffer and in place */
-	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_decrypt(key, out, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(chipvpn_chacha20_poly1305_decrypt(key, out, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
 	TEST_ASSERT(memcmp(out, msg, n) == 0);
-	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
+	TEST_ASSERT(chipvpn_chacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), 77ULL, aad, sizeof(aad)));
 	TEST_ASSERT(memcmp(buf, msg, n) == 0);
 }
 
@@ -182,9 +182,9 @@ static void test_chacha20_poly1305_empty_keepalive(void) {
 	const uint8_t key[32] = {0xAA, 0xBB, 0xCC};
 	uint8_t tag[CHACHA20_POLY1305_ENC_LEN(0)];
 
-	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_encrypt(key, tag, tag, 0, 1ULL, NULL, 0));
-	TEST_ASSERT(!chipvpn_crypto_chacha20_poly1305_decrypt(key, tag, tag, sizeof(tag), 2ULL, NULL, 0));
-	TEST_ASSERT(chipvpn_crypto_chacha20_poly1305_decrypt(key, tag, tag, sizeof(tag), 1ULL, NULL, 0));
+	TEST_ASSERT(chipvpn_chacha20_poly1305_encrypt(key, tag, tag, 0, 1ULL, NULL, 0));
+	TEST_ASSERT(!chipvpn_chacha20_poly1305_decrypt(key, tag, tag, sizeof(tag), 2ULL, NULL, 0));
+	TEST_ASSERT(chipvpn_chacha20_poly1305_decrypt(key, tag, tag, sizeof(tag), 1ULL, NULL, 0));
 }
 
 static void test_xchacha20_poly1305_vector(void) {
@@ -214,19 +214,19 @@ static void test_xchacha20_poly1305_vector(void) {
 	uint8_t buf[CHACHA20_POLY1305_ENC_LEN(sizeof(plain) - 1)];
 	memcpy(buf, plain, n);
 
-	TEST_ASSERT(chipvpn_crypto_xchacha20_poly1305_encrypt(key, buf, buf, n, nonce, aad, sizeof(aad)));
+	TEST_ASSERT(chipvpn_xchacha20_poly1305_encrypt(key, buf, buf, n, nonce, aad, sizeof(aad)));
 	TEST_ASSERT(memcmp(buf + n, expected_mac, sizeof(expected_mac)) == 0);
 
 	/* tamper nonce first half (hchacha20 input) and second half (counter input) */
 	uint8_t bad_nonce[24];
 	memcpy(bad_nonce, nonce, sizeof(nonce));
 	bad_nonce[0] ^= 0x01;
-	TEST_ASSERT(!chipvpn_crypto_xchacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), bad_nonce, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_xchacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), bad_nonce, aad, sizeof(aad)));
 	memcpy(bad_nonce, nonce, sizeof(nonce));
 	bad_nonce[23] ^= 0x01;
-	TEST_ASSERT(!chipvpn_crypto_xchacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), bad_nonce, aad, sizeof(aad)));
+	TEST_ASSERT(!chipvpn_xchacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), bad_nonce, aad, sizeof(aad)));
 
-	TEST_ASSERT(chipvpn_crypto_xchacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), nonce, aad, sizeof(aad)));
+	TEST_ASSERT(chipvpn_xchacha20_poly1305_decrypt(key, buf, buf, sizeof(buf), nonce, aad, sizeof(aad)));
 	TEST_ASSERT(memcmp(buf, plain, n) == 0);
 }
 

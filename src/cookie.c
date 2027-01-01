@@ -161,12 +161,12 @@ int chipvpn_cookie_validate_packet(chipvpn_device_t *device, const void *packet,
 	return CHIPVPN_COOKIE_OK;
 }
 
-int chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *packet, uint32_t receiver_index, const uint8_t *mac1, chipvpn_address_t *address) {
+int chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *packet, uint32_t index, const uint8_t *mac1, chipvpn_address_t *address) {
 	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 
 	chipvpn_secure_zero(packet, sizeof(*packet));
-	packet->type           = CHIPVPN_PACKET_COOKIE;
-	packet->receiver_index = htole32(receiver_index);
+	packet->type  = CHIPVPN_PACKET_COOKIE;
+	packet->index = htole32(index);
 
 	if(!chipvpn_secure_random(packet->nonce, sizeof(packet->nonce))) {
 		return CHIPVPN_COOKIE_ERR_RNG;
@@ -179,7 +179,7 @@ int chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *pa
 
 	/* encrypt cookie, bound to the mac1 of the handshake packet it answers */
 	chipvpn_cookie_label_key(key, "cookie--", device->static_public);
-	if(!chipvpn_crypto_xchacha20_poly1305_encrypt(key, packet->encrypted_cookie, packet->encrypted_cookie, CHIPVPN_COOKIE_SIZE, packet->nonce, mac1, BLAKE2S_MAC_SIZE)) {
+	if(!chipvpn_xchacha20_poly1305_encrypt(key, packet->encrypted_cookie, packet->encrypted_cookie, CHIPVPN_COOKIE_SIZE, packet->nonce, mac1, BLAKE2S_MAC_SIZE)) {
 		return CHIPVPN_COOKIE_ERR_AEAD;
 	}
 
@@ -190,10 +190,10 @@ int chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, 
 	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 	uint8_t cookie[CHIPVPN_COOKIE_SIZE];
 
-	uint32_t receiver_index = le32toh(packet->receiver_index);
+	uint32_t index = le32toh(packet->index);
 
-	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_handshake(device, receiver_index);
-	if(!peer)       peer = chipvpn_device_lookup_peer_by_index(device, NULL, receiver_index);
+	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_handshake(device, index);
+	if(!peer)       peer = chipvpn_device_lookup_peer_by_index(device, NULL, index);
 
 	if(!peer) {
 		return CHIPVPN_COOKIE_ERR_LOOKUP;
@@ -206,7 +206,7 @@ int chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, 
 
 	/* decrypt cookie against the mac1 we last sent */
 	chipvpn_cookie_label_key(key, "cookie--", peer->config.static_public);
-	if(!chipvpn_crypto_xchacha20_poly1305_decrypt(key, cookie, packet->encrypted_cookie, sizeof(packet->encrypted_cookie), packet->nonce, peer->cookie.mac1, sizeof(peer->cookie.mac1))) {
+	if(!chipvpn_xchacha20_poly1305_decrypt(key, cookie, packet->encrypted_cookie, sizeof(packet->encrypted_cookie), packet->nonce, peer->cookie.mac1, sizeof(peer->cookie.mac1))) {
 		return CHIPVPN_COOKIE_ERR_AEAD;
 	}
 

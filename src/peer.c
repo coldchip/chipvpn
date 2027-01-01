@@ -86,7 +86,7 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 	/* an empty payload, encrypted it is only its tag */
 	uint8_t encrypted_empty[CHACHA20_POLY1305_ENC_LEN(0)];
 
-	bool success = chipvpn_crypto_chacha20_poly1305_encrypt(
+	bool success = chipvpn_chacha20_poly1305_encrypt(
 		peer->keyring.curr.outbound.key, 
 		encrypted_empty, 
 		encrypted_empty, 

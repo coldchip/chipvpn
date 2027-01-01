@@ -78,7 +78,7 @@ typedef struct __attribute__((__packed__)) {
 typedef struct __attribute__((__packed__)) {
 	uint8_t type;
 	uint8_t padding[3];
-	uint32_t receiver_index;
+	uint32_t index;
 	uint8_t nonce[XCHACHA20_NONCE_SIZE];
 	uint8_t encrypted_cookie[CHACHA20_POLY1305_ENC_LEN(CHIPVPN_COOKIE_SIZE)];
 } chipvpn_packet_cookie_t;

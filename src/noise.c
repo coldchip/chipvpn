@@ -40,7 +40,7 @@ bool chipvpn_noise_generate_keypair(uint8_t *public_key, uint8_t *private_key) {
 
 /* size bytes of plain into field, encrypted, and the tag after them; the hash takes the whole field */
 bool chipvpn_noise_encrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key, uint8_t *field, const uint8_t *plain, size_t size) {
-	if(!chipvpn_crypto_chacha20_poly1305_encrypt(cipher_key, field, plain, size, 0, hash_key, BLAKE2S_HASH_SIZE)) {
+	if(!chipvpn_chacha20_poly1305_encrypt(cipher_key, field, plain, size, 0, hash_key, BLAKE2S_HASH_SIZE)) {
 		return false;
 	}
 
@@ -51,7 +51,7 @@ bool chipvpn_noise_encrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key,
 
 /* the size bytes that field holds, with their tag after them, decrypted into plain; field is left as it came */
 bool chipvpn_noise_decrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key, uint8_t *plain, const uint8_t *field, size_t size) {
-	if(!chipvpn_crypto_chacha20_poly1305_decrypt(cipher_key, plain, field, CHACHA20_POLY1305_ENC_LEN(size), 0, hash_key, BLAKE2S_HASH_SIZE)) {
+	if(!chipvpn_chacha20_poly1305_decrypt(cipher_key, plain, field, CHACHA20_POLY1305_ENC_LEN(size), 0, hash_key, BLAKE2S_HASH_SIZE)) {
 		return false;
 	}
 

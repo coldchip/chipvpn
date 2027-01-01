@@ -205,7 +205,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	}
 
 	/* attempt to decrypt packet in place, the ciphertext and its tag become payload_size bytes of plaintext */
-	bool success = chipvpn_crypto_chacha20_poly1305_decrypt(
+	bool success = chipvpn_chacha20_poly1305_decrypt(
 		session->inbound.key, 
 		payload, 
 		payload, 
@@ -344,7 +344,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		};
 
 		/* attempt to encrypt packet in place, the tag goes after the padded data */
-		bool success = chipvpn_crypto_chacha20_poly1305_encrypt(
+		bool success = chipvpn_chacha20_poly1305_encrypt(
 			peer->keyring.curr.outbound.key, 
 			buffer, 
 			buffer, 

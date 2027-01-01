@@ -10,8 +10,8 @@
 
 static const uint8_t pad0[16] = {0};
 
-bool chipvpn_crypto_chacha20_poly1305_encrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, uint64_t counter, const uint8_t *aad, size_t aad_size) {
-	chacha20_t chacha20_ctx;
+bool chipvpn_chacha20_poly1305_encrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, uint64_t counter, const uint8_t *aad, size_t aad_size) {
+	chipvpn_chacha20_t chacha20_ctx;
 	poly1305_ctx_t poly1305_ctx;
 	uint8_t  nonce[CHACHA20_NONCE_SIZE];
 	uint8_t  block0[64];
@@ -59,8 +59,8 @@ bool chipvpn_crypto_chacha20_poly1305_encrypt(const uint8_t *key, uint8_t *dst, 
 	return true;
 }
 
-bool chipvpn_crypto_chacha20_poly1305_decrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, uint64_t counter, const uint8_t *aad, size_t aad_size) {
-	chacha20_t chacha20_ctx;
+bool chipvpn_chacha20_poly1305_decrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, uint64_t counter, const uint8_t *aad, size_t aad_size) {
+	chipvpn_chacha20_t chacha20_ctx;
 	poly1305_ctx_t poly1305_ctx;
 	uint8_t  computed_mac[16];
 	uint8_t  nonce[CHACHA20_NONCE_SIZE];
@@ -121,7 +121,7 @@ bool chipvpn_crypto_chacha20_poly1305_decrypt(const uint8_t *key, uint8_t *dst, 
 	return true;
 }
 
-bool chipvpn_crypto_xchacha20_poly1305_encrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, const uint8_t *nonce, const uint8_t *aad, size_t aad_size) {
+bool chipvpn_xchacha20_poly1305_encrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, const uint8_t *nonce, const uint8_t *aad, size_t aad_size) {
 	uint8_t  subkey[CHACHA20_KEY_SIZE];
 	uint64_t counter;
 
@@ -129,14 +129,14 @@ bool chipvpn_crypto_xchacha20_poly1305_encrypt(const uint8_t *key, uint8_t *dst,
 	chipvpn_hchacha20(subkey, key, nonce);
 	memcpy(&counter, nonce + 16, sizeof(counter));
 
-	bool success = chipvpn_crypto_chacha20_poly1305_encrypt(subkey, dst, src, src_size, le64toh(counter), aad, aad_size);
+	bool success = chipvpn_chacha20_poly1305_encrypt(subkey, dst, src, src_size, le64toh(counter), aad, aad_size);
 
 	chipvpn_secure_zero(subkey, sizeof(subkey));
 
 	return success;
 }
 
-bool chipvpn_crypto_xchacha20_poly1305_decrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, const uint8_t *nonce, const uint8_t *aad, size_t aad_size) {
+bool chipvpn_xchacha20_poly1305_decrypt(const uint8_t *key, uint8_t *dst, const uint8_t *src, size_t src_size, const uint8_t *nonce, const uint8_t *aad, size_t aad_size) {
 	uint8_t  subkey[CHACHA20_KEY_SIZE];
 	uint64_t counter;
 
@@ -144,7 +144,7 @@ bool chipvpn_crypto_xchacha20_poly1305_decrypt(const uint8_t *key, uint8_t *dst,
 	chipvpn_hchacha20(subkey, key, nonce);
 	memcpy(&counter, nonce + 16, sizeof(counter));
 
-	bool success = chipvpn_crypto_chacha20_poly1305_decrypt(subkey, dst, src, src_size, le64toh(counter), aad, aad_size);
+	bool success = chipvpn_chacha20_poly1305_decrypt(subkey, dst, src, src_size, le64toh(counter), aad, aad_size);
 
 	chipvpn_secure_zero(subkey, sizeof(subkey));
 

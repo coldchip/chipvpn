@@ -70,7 +70,7 @@ bool           chipvpn_cookie_check_mac2(chipvpn_device_t *device, const void *p
 void           chipvpn_cookie_add_macs(chipvpn_peer_t *peer, void *packet, size_t size);
 int            chipvpn_cookie_validate_packet(chipvpn_device_t *device, const void *packet, size_t size, chipvpn_address_t *address);
 
-int            chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *packet, uint32_t receiver_index, const uint8_t *mac1, chipvpn_address_t *address);
+int            chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *packet, uint32_t index, const uint8_t *mac1, chipvpn_address_t *address);
 int            chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_cookie_t *packet);
 
 #ifdef __cplusplus
