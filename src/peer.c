@@ -79,21 +79,21 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 
 	chipvpn_packet_data_t header = {
 		.type    = CHIPVPN_PACKET_DATA,
-		.session = htole32(peer->keyring.curr.outbound.id),
+		.index   = htole32(peer->keyring.curr.outbound.id),
 		.counter = htole64(peer->keyring.curr.counter)
 	};
 
-	uint8_t empty[1] = {0};
-	uint8_t mac[POLY1305_MAC_SIZE];
+	/* an empty payload, encrypted it is only its tag */
+	uint8_t encrypted_empty[CHACHA20_POLY1305_ENC_LEN(0)];
 
 	bool success = chipvpn_crypto_chacha20_poly1305_encrypt(
 		peer->keyring.curr.outbound.key, 
-		empty, 
+		encrypted_empty, 
+		encrypted_empty, 
 		0, 
 		peer->keyring.curr.counter, 
 		NULL, 
-		0,
-		mac
+		0
 	);
 
 	if(!success) {
@@ -108,7 +108,7 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 
 	chipvpn_queue_vector_t vector[] = {
 		{ .data = &header, .size = sizeof(header) }, 
-		{ .data = mac, .size = sizeof(mac) }
+		{ .data = encrypted_empty, .size = sizeof(encrypted_empty) }
 	};
 
 	return chipvpn_queue_push_vector(&udp->tx_queue, vector, 2, &peer->address) > 0;

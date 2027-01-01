@@ -293,6 +293,29 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 	assert_timers_on_time(&client);
 	assert_timers_on_time(&server);
 
+	/*
+	 * 4. the largest tunnel packet that fits one udp queue entry with its header and tag gets through. one byte more is
+	 * dropped, and so is a full queue entry, whose tag would land past the end of the buffer it is encrypted in
+	 */
+	static uint8_t big_in[QUEUE_ENTRY_SIZE], big_out[QUEUE_ENTRY_SIZE];
+	const size_t fits = QUEUE_ENTRY_SIZE - sizeof(chipvpn_packet_data_t) - POLY1305_MAC_SIZE;
+	const size_t sizes[] = { fits, fits + 1, QUEUE_ENTRY_SIZE };
+	for(size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+		size_t len = sizes[i];
+		build_ipv4_pkt(big_in, "10.8.0.2", "10.8.0.1", "");
+		((ipv4_hdr_t *)big_in)->ip_len = htobe16((uint16_t)len);
+		chipvpn_queue_push(&client.vpn.device.rx_queue, big_in, len, NULL);
+		chipvpn_service(&client.vpn);
+		size_t sent = shuttle_udp(&client, &server, &c_addr);
+		chipvpn_service(&server.vpn);
+		got = chipvpn_queue_pop(&server.vpn.device.tx_queue, big_out, sizeof(big_out), NULL);
+		if(len == fits) {
+			TEST_ASSERT(sent == 1 && got == len && memcmp(big_in, big_out, len) == 0);
+		} else {
+			TEST_ASSERT(sent == 0 && got == 0);
+		}
+	}
+
 	node_cleanup(&client);
 	node_cleanup(&server);
 }

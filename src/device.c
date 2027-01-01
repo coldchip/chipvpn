@@ -223,7 +223,7 @@ chipvpn_peer_t *chipvpn_device_lookup_peer_by_handshake(chipvpn_device_t *device
 	return peer;
 }
 
-chipvpn_peer_t *chipvpn_device_lookup_peer_by_session(chipvpn_device_t *device, chipvpn_noise_session_t **session_out, uint32_t index) {
+chipvpn_peer_t *chipvpn_device_lookup_peer_by_index(chipvpn_device_t *device, chipvpn_noise_session_t **session_out, uint32_t index) {
 	chipvpn_hashtable_node_t *node = chipvpn_hashtable_lookup(&device->peers_index, index);
 	if(!node || !node->value) {
 		return NULL;

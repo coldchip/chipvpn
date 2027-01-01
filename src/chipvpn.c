@@ -191,29 +191,28 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 	}
 
 	chipvpn_packet_data_t *header       = (chipvpn_packet_data_t*)buffer;
-	uint32_t               session_id   = le32toh(header->session);
+	uint32_t               index        = le32toh(header->index);
 	uint64_t               counter      = le64toh(header->counter);
 	uint8_t               *payload      = header->payload;
 	size_t                 payload_size = CHACHA20_POLY1305_DEC_LEN(size - sizeof(*header));
-	const uint8_t         *mac          = buffer + CHACHA20_POLY1305_DEC_LEN(size);
 
 	chipvpn_noise_session_t *session = NULL;
 
 	/* lookup peer by its index */
-	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_session(&vpn->device, &session, session_id);
+	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_index(&vpn->device, &session, index);
 	if(!peer || !session) {
 		return;
 	}
 
-	/* attempt to decrypt packet */
+	/* attempt to decrypt packet in place, the ciphertext and its tag become payload_size bytes of plaintext */
 	bool success = chipvpn_crypto_chacha20_poly1305_decrypt(
 		session->inbound.key, 
 		payload, 
-		payload_size, 
+		payload, 
+		size - sizeof(*header), 
 		counter, 
 		NULL, 
-		0, 
-		mac
+		0
 	);
 
 	if(!success) {
@@ -331,25 +330,28 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 			continue;
 		}
 
+		/* the tag goes after the data in buffer, and header, data and tag have to fit one udp queue entry */
+		if(sizeof(chipvpn_packet_data_t) + CHACHA20_POLY1305_ENC_LEN(padded) > QUEUE_ENTRY_SIZE) {
+			continue;
+		}
+
 		peer->keyring.curr.counter++;
 
 		chipvpn_packet_data_t header = {
 			.type    = CHIPVPN_PACKET_DATA,
-			.session = htole32(peer->keyring.curr.outbound.id),
+			.index   = htole32(peer->keyring.curr.outbound.id),
 			.counter = htole64(peer->keyring.curr.counter)
 		};
 
-		/* attempt to encrypt packet */
-		uint8_t mac[POLY1305_MAC_SIZE];
-
+		/* attempt to encrypt packet in place, the tag goes after the padded data */
 		bool success = chipvpn_crypto_chacha20_poly1305_encrypt(
 			peer->keyring.curr.outbound.key, 
+			buffer, 
 			buffer, 
 			padded, 
 			peer->keyring.curr.counter, 
 			NULL, 
-			0,
-			mac
+			0
 		);
 
 		if(!success) {
@@ -369,11 +371,10 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 
 		chipvpn_queue_vector_t vector[] = {
 			{ .data = &header, .size = sizeof(header) }, 
-			{ .data = buffer, .size = padded },
-			{ .data = mac, .size = sizeof(mac) }
+			{ .data = buffer, .size = CHACHA20_POLY1305_ENC_LEN(padded) }
 		};
 
-		chipvpn_queue_push_vector(&vpn->udp.tx_queue, vector, 3, &peer->address);
+		chipvpn_queue_push_vector(&vpn->udp.tx_queue, vector, 2, &peer->address);
 	}
 }
 

@@ -8,8 +8,8 @@ extern "C"
 
 #include <stdbool.h>
 #include "curve25519.h"
-#include "poly1305.h"
 #include "chacha20.h"
+#include "chacha20poly1305.h"
 #include "blake2s.h"
 #include "address.h"
 #include "util.h"
@@ -58,10 +58,8 @@ typedef struct __attribute__((__packed__)) {
 	uint8_t padding[3];
 	uint32_t sender_index;
 	uint8_t ephemeral_public[CURVE25519_KEY_SIZE];
-	uint8_t static_public[CURVE25519_KEY_SIZE];
-	uint8_t static_public_mac[POLY1305_MAC_SIZE];
-	uint8_t timestamp[TAI64N_SIZE];
-	uint8_t timestamp_mac[POLY1305_MAC_SIZE];
+	uint8_t encrypted_static[CHACHA20_POLY1305_ENC_LEN(CURVE25519_KEY_SIZE)];
+	uint8_t encrypted_timestamp[CHACHA20_POLY1305_ENC_LEN(TAI64N_SIZE)];
 	uint8_t mac1[BLAKE2S_MAC_SIZE];
 	uint8_t mac2[BLAKE2S_MAC_SIZE];
 } chipvpn_packet_auth_t;
@@ -72,7 +70,7 @@ typedef struct __attribute__((__packed__)) {
 	uint32_t sender_index;
 	uint32_t receiver_index;
 	uint8_t ephemeral_public[CURVE25519_KEY_SIZE];
-	uint8_t empty_mac[POLY1305_MAC_SIZE];
+	uint8_t encrypted_empty[CHACHA20_POLY1305_ENC_LEN(0)];
 	uint8_t mac1[BLAKE2S_MAC_SIZE];
 	uint8_t mac2[BLAKE2S_MAC_SIZE];
 } chipvpn_packet_auth_reply_t;
@@ -82,14 +80,13 @@ typedef struct __attribute__((__packed__)) {
 	uint8_t padding[3];
 	uint32_t receiver_index;
 	uint8_t nonce[XCHACHA20_NONCE_SIZE];
-	uint8_t cookie[CHIPVPN_COOKIE_SIZE];
-	uint8_t mac[POLY1305_MAC_SIZE];
+	uint8_t encrypted_cookie[CHACHA20_POLY1305_ENC_LEN(CHIPVPN_COOKIE_SIZE)];
 } chipvpn_packet_cookie_t;
 
 typedef struct __attribute__((__packed__)) {
 	uint8_t type;
 	uint8_t padding[3];
-	uint32_t session;
+	uint32_t index;
 	uint64_t counter;
 	uint8_t  payload[];
 } chipvpn_packet_data_t;
