@@ -44,11 +44,11 @@ void chipvpn_log_write(int level, const char *fmt, ...)
 
 #define CHIPVPN_LOG(lvl, ...)                                            \
 	do {                                                                 \
-		if ((lvl) <= CHIPVPN_LOG_MAX_LEVEL &&                            \
-		    (lvl) <= chipvpn_log_current_level) {                        \
+		if((lvl) <= CHIPVPN_LOG_MAX_LEVEL &&                             \
+		   (lvl) <= chipvpn_log_current_level) {                         \
 			chipvpn_log_write((lvl), __VA_ARGS__);                       \
 		}                                                                \
-	} while (0)
+	} while(0)
 
 #define CHIPVPN_LOG_FATAL(...) CHIPVPN_LOG(CHIPVPN_LOG_LEVEL_FATAL, __VA_ARGS__)
 #define CHIPVPN_LOG_ERR(...)   CHIPVPN_LOG(CHIPVPN_LOG_LEVEL_ERROR, __VA_ARGS__)

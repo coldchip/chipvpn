@@ -38,7 +38,7 @@ static struct {
 	bool tty_out_locked;
 	int tty_out_fd;
 	struct termios tty_orig;
-} g_log = {
+} chipvpn_log_state = {
 	.fd = STDOUT_FILENO,
 	.color = -1,
 	.fd_is_tty = -1,
@@ -52,7 +52,7 @@ static struct {
 	.tty_out_fd = -1
 };
 
-static const char *const g_level_tags[] = {
+static const char *const chipvpn_log_level_tags[] = {
 	[CHIPVPN_LOG_LEVEL_NONE]  = "",
 	[CHIPVPN_LOG_LEVEL_FATAL] = "FATAL",
 	[CHIPVPN_LOG_LEVEL_ERROR] = "ERROR",
@@ -61,7 +61,7 @@ static const char *const g_level_tags[] = {
 	[CHIPVPN_LOG_LEVEL_DEBUG] = "DEBUG"
 };
 
-static const char *const g_level_colors[] = {
+static const char *const chipvpn_log_level_colors[] = {
 	[CHIPVPN_LOG_LEVEL_NONE]  = "",
 	[CHIPVPN_LOG_LEVEL_FATAL] = ANSI_BG_RED,
 	[CHIPVPN_LOG_LEVEL_ERROR] = ANSI_BRED,
@@ -71,13 +71,13 @@ static const char *const g_level_colors[] = {
 };
 
 static bool chipvpn_log_is_tty(void) {
-	if(g_log.cb || g_log.fd < 0) {
+	if(chipvpn_log_state.cb || chipvpn_log_state.fd < 0) {
 		return false;
 	}
-	if(g_log.fd_is_tty < 0) {
-		g_log.fd_is_tty = isatty(g_log.fd) ? 1 : 0;
+	if(chipvpn_log_state.fd_is_tty < 0) {
+		chipvpn_log_state.fd_is_tty = isatty(chipvpn_log_state.fd) ? 1 : 0;
 	}
-	return g_log.fd_is_tty != 0;
+	return chipvpn_log_state.fd_is_tty != 0;
 }
 
 static bool chipvpn_log_is_fg_tty(int fd) {
@@ -89,8 +89,8 @@ static bool chipvpn_log_is_fg_tty(int fd) {
 }
 
 static bool chipvpn_log_should_color(void) {
-	if(g_log.color >= 0) {
-		return g_log.color != 0;
+	if(chipvpn_log_state.color >= 0) {
+		return chipvpn_log_state.color != 0;
 	}
 	return chipvpn_log_is_tty();
 }
@@ -113,34 +113,34 @@ void chipvpn_log_set_level(int level) {
 
 void chipvpn_log_set_fd(int fd) {
 	chipvpn_log_status_clear();
-	g_log.fd = fd;
-	g_log.fd_is_tty = (fd >= 0) ? (isatty(fd) ? 1 : 0) : 0;
+	chipvpn_log_state.fd = fd;
+	chipvpn_log_state.fd_is_tty = (fd >= 0) ? (isatty(fd) ? 1 : 0) : 0;
 }
 
 void chipvpn_log_set_color(bool enable) {
-	g_log.color = enable ? 1 : 0;
+	chipvpn_log_state.color = enable ? 1 : 0;
 }
 
 void chipvpn_log_set_callback(chipvpn_log_cb_t cb, void *userdata) {
 	chipvpn_log_status_clear();
-	g_log.cb = cb;
-	g_log.userdata = userdata;
+	chipvpn_log_state.cb = cb;
+	chipvpn_log_state.userdata = userdata;
 }
 
 bool chipvpn_log_status_enabled(void) {
-	return g_log.tty_out_locked && chipvpn_log_is_tty();
+	return chipvpn_log_state.tty_out_locked && chipvpn_log_is_tty();
 }
 
 void chipvpn_log_status_clear(void) {
-	if(g_log.status_lines == 0 && g_log.status_len == 0) {
+	if(chipvpn_log_state.status_lines == 0 && chipvpn_log_state.status_len == 0) {
 		return;
 	}
 
-	size_t lines = g_log.status_lines;
-	g_log.status_len   = 0;
-	g_log.status_lines = 0;
+	size_t lines = chipvpn_log_state.status_lines;
+	chipvpn_log_state.status_len   = 0;
+	chipvpn_log_state.status_lines = 0;
 
-	int out_fd = (g_log.tty_out_fd >= 0) ? g_log.tty_out_fd : g_log.fd;
+	int out_fd = (chipvpn_log_state.tty_out_fd >= 0) ? chipvpn_log_state.tty_out_fd : chipvpn_log_state.fd;
 	if(out_fd >= 0 && isatty(out_fd)) {
 		char erase[32];
 		size_t erase_len = chipvpn_log_erase_seq(erase, sizeof(erase), lines);
@@ -154,35 +154,35 @@ void chipvpn_log_status_clear(void) {
 void chipvpn_log_tty_unlock(void) {
 	chipvpn_log_status_clear();
 
-	if(g_log.tty_stdin_locked) {
+	if(chipvpn_log_state.tty_stdin_locked) {
 		if(chipvpn_log_is_fg_tty(STDIN_FILENO)) {
 			tcflush(STDIN_FILENO, TCIFLUSH);
-			tcsetattr(STDIN_FILENO, TCSANOW, &g_log.tty_orig);
+			tcsetattr(STDIN_FILENO, TCSANOW, &chipvpn_log_state.tty_orig);
 		}
-		g_log.tty_stdin_locked = false;
+		chipvpn_log_state.tty_stdin_locked = false;
 	}
 
-	if(g_log.tty_out_locked) {
-		if(g_log.tty_out_fd >= 0) {
+	if(chipvpn_log_state.tty_out_locked) {
+		if(chipvpn_log_state.tty_out_fd >= 0) {
 			const char seq[] = ANSI_WRAP_ON ANSI_CURSOR_SHOW;
-			ssize_t ignored = write(g_log.tty_out_fd, seq, sizeof(seq) - 1);
+			ssize_t ignored = write(chipvpn_log_state.tty_out_fd, seq, sizeof(seq) - 1);
 			(void)ignored;
 		}
-		g_log.tty_out_fd = -1;
-		g_log.tty_out_locked = false;
+		chipvpn_log_state.tty_out_fd = -1;
+		chipvpn_log_state.tty_out_locked = false;
 	}
 }
 
 void chipvpn_log_tty_lock(void) {
 	static bool atexit_registered = false;
 
-	if(!chipvpn_log_is_tty() || !chipvpn_log_is_fg_tty(g_log.fd)) {
+	if(!chipvpn_log_is_tty() || !chipvpn_log_is_fg_tty(chipvpn_log_state.fd)) {
 		return;
 	}
 
-	if(!g_log.tty_stdin_locked && chipvpn_log_is_fg_tty(STDIN_FILENO)) {
-		if(tcgetattr(STDIN_FILENO, &g_log.tty_orig) == 0) {
-			struct termios raw = g_log.tty_orig;
+	if(!chipvpn_log_state.tty_stdin_locked && chipvpn_log_is_fg_tty(STDIN_FILENO)) {
+		if(tcgetattr(STDIN_FILENO, &chipvpn_log_state.tty_orig) == 0) {
+			struct termios raw = chipvpn_log_state.tty_orig;
 
 			/* disable typing echo and line editing, keep Ctrl-C (ISIG) */
 			raw.c_lflag &= (tcflag_t)~(ECHO | ECHOE | ECHOK | ECHONL | ICANON);
@@ -199,20 +199,20 @@ void chipvpn_log_tty_lock(void) {
 #endif
 
 			if(tcsetattr(STDIN_FILENO, TCSANOW, &raw) == 0) {
-				g_log.tty_stdin_locked = true;
+				chipvpn_log_state.tty_stdin_locked = true;
 			}
 		}
 	}
 
-	if(!g_log.tty_out_locked) {
+	if(!chipvpn_log_state.tty_out_locked) {
 		const char seq[] = ANSI_CURSOR_HIDE;
-		ssize_t ignored = write(g_log.fd, seq, sizeof(seq) - 1);
+		ssize_t ignored = write(chipvpn_log_state.fd, seq, sizeof(seq) - 1);
 		(void)ignored;
-		g_log.tty_out_fd = g_log.fd;
-		g_log.tty_out_locked = true;
+		chipvpn_log_state.tty_out_fd = chipvpn_log_state.fd;
+		chipvpn_log_state.tty_out_locked = true;
 	}
 
-	if(!atexit_registered && (g_log.tty_stdin_locked || g_log.tty_out_locked)) {
+	if(!atexit_registered && (chipvpn_log_state.tty_stdin_locked || chipvpn_log_state.tty_out_locked)) {
 		atexit(chipvpn_log_tty_unlock);
 		atexit_registered = true;
 	}
@@ -225,9 +225,9 @@ void chipvpn_log_status(const char *fmt, ...) {
 
 	const size_t prefix_len = sizeof(ANSI_WRAP_OFF) - 1;
 	const size_t suffix_len = sizeof(ANSI_RESET ANSI_WRAP_ON) - 1;
-	const size_t max_text   = sizeof(g_log.status) - prefix_len - suffix_len - 1;
+	const size_t max_text   = sizeof(chipvpn_log_state.status) - prefix_len - suffix_len - 1;
 
-	char text[sizeof(g_log.status)];
+	char text[sizeof(chipvpn_log_state.status)];
 	va_list ap;
 	va_start(ap, fmt);
 	int n = vsnprintf(text, max_text + 1, fmt, ap);
@@ -256,20 +256,20 @@ void chipvpn_log_status(const char *fmt, ...) {
 	}
 
 	char erase[32];
-	size_t erase_lines = (g_log.status_lines > 0) ? g_log.status_lines : 1;
+	size_t erase_lines = (chipvpn_log_state.status_lines > 0) ? chipvpn_log_state.status_lines : 1;
 	size_t erase_len   = chipvpn_log_erase_seq(erase, sizeof(erase), erase_lines);
 
 	size_t pos = 0;
-	memcpy(g_log.status + pos, ANSI_WRAP_OFF, prefix_len);
+	memcpy(chipvpn_log_state.status + pos, ANSI_WRAP_OFF, prefix_len);
 	pos += prefix_len;
-	memcpy(g_log.status + pos, text, text_len);
+	memcpy(chipvpn_log_state.status + pos, text, text_len);
 	pos += text_len;
-	memcpy(g_log.status + pos, ANSI_RESET ANSI_WRAP_ON, suffix_len);
+	memcpy(chipvpn_log_state.status + pos, ANSI_RESET ANSI_WRAP_ON, suffix_len);
 	pos += suffix_len;
-	g_log.status[pos] = '\0';
+	chipvpn_log_state.status[pos] = '\0';
 
-	g_log.status_len   = pos;
-	g_log.status_lines = lines;
+	chipvpn_log_state.status_len   = pos;
+	chipvpn_log_state.status_lines = lines;
 
 	struct iovec iov[2];
 	int iovcnt = 0;
@@ -278,11 +278,11 @@ void chipvpn_log_status(const char *fmt, ...) {
 		iov[iovcnt].iov_len  = erase_len;
 		iovcnt++;
 	}
-	iov[iovcnt].iov_base = g_log.status;
-	iov[iovcnt].iov_len  = g_log.status_len;
+	iov[iovcnt].iov_base = chipvpn_log_state.status;
+	iov[iovcnt].iov_len  = chipvpn_log_state.status_len;
 	iovcnt++;
 
-	ssize_t ignored = writev(g_log.fd, iov, iovcnt);
+	ssize_t ignored = writev(chipvpn_log_state.fd, iov, iovcnt);
 	(void)ignored;
 }
 
@@ -299,12 +299,12 @@ void chipvpn_log_write(int level, const char *fmt, ...) {
 	size_t pos = 0;
 
 	const bool valid_lvl = (level >= CHIPVPN_LOG_LEVEL_FATAL && level <= CHIPVPN_LOG_LEVEL_DEBUG);
-	const char *tag = valid_lvl ? g_level_tags[level] : "LOG";
+	const char *tag = valid_lvl ? chipvpn_log_level_tags[level] : "LOG";
 	const uint64_t ts = chipvpn_get_realtime() / 1000ULL;
 
 	int n;
 	if(use_color) {
-		const char *tag_color = valid_lvl ? g_level_colors[level] : "";
+		const char *tag_color = valid_lvl ? chipvpn_log_level_colors[level] : "";
 		const char *body_color = "";
 		if(level == CHIPVPN_LOG_LEVEL_FATAL) {
 			body_color = ANSI_BRED;
@@ -342,15 +342,15 @@ void chipvpn_log_write(int level, const char *fmt, ...) {
 	pos += suffix_len;
 	buf[pos] = '\0';
 
-	if(g_log.cb) {
-		g_log.cb(level, buf, pos, g_log.userdata);
-	} else if(g_log.fd >= 0) {
+	if(chipvpn_log_state.cb) {
+		chipvpn_log_state.cb(level, buf, pos, chipvpn_log_state.userdata);
+	} else if(chipvpn_log_state.fd >= 0) {
 		char erase[32];
 		struct iovec iov[3];
 		int iovcnt = 0;
 
 		if(is_tty) {
-			size_t erase_lines = (g_log.status_lines > 0) ? g_log.status_lines : 1;
+			size_t erase_lines = (chipvpn_log_state.status_lines > 0) ? chipvpn_log_state.status_lines : 1;
 			size_t erase_len   = chipvpn_log_erase_seq(erase, sizeof(erase), erase_lines);
 			if(erase_len > 0) {
 				iov[iovcnt].iov_base = erase;
@@ -363,13 +363,13 @@ void chipvpn_log_write(int level, const char *fmt, ...) {
 		iov[iovcnt].iov_len  = pos;
 		iovcnt++;
 
-		if(is_tty && g_log.status_len > 0) {
-			iov[iovcnt].iov_base = g_log.status;
-			iov[iovcnt].iov_len  = g_log.status_len;
+		if(is_tty && chipvpn_log_state.status_len > 0) {
+			iov[iovcnt].iov_base = chipvpn_log_state.status;
+			iov[iovcnt].iov_len  = chipvpn_log_state.status_len;
 			iovcnt++;
 		}
 
-		ssize_t ignored = writev(g_log.fd, iov, iovcnt);
+		ssize_t ignored = writev(chipvpn_log_state.fd, iov, iovcnt);
 		(void)ignored;
 	}
 }

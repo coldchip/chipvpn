@@ -1,15 +1,15 @@
 #ifndef UTIL_H
 #define UTIL_H
 
-#include <stdbool.h>
-#include <stdint.h>
-#include <stddef.h>
-#include <string.h>
-
 #ifdef __cplusplus
 extern "C"
 {
 #endif
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
 
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 #define CHIPVPN_NATIVE_LE 1

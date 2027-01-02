@@ -29,7 +29,7 @@ typedef struct {
 
 bool           chipvpn_address_set_ip(chipvpn_address_t *address, const char *ip);
 bool           chipvpn_address_endpoint_match(chipvpn_address_t *left, chipvpn_address_t *right);
-const char    *chipvpn_address_to_char(chipvpn_address_t *address);     
+const char    *chipvpn_address_to_char(chipvpn_address_t *address);
 
 #ifdef __cplusplus
 }

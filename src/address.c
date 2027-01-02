@@ -12,12 +12,12 @@ bool chipvpn_address_set_ip(chipvpn_address_t *address, const char *ip) {
 		address->type = CHIPVPN_ADDRESS_IPV4;
 		return true;
 	}
-	
+
 	if(inet_pton(AF_INET6, ip, address->ipv6) == 1) {
 		address->type = CHIPVPN_ADDRESS_IPV6;
 		return true;
 	}
-	
+
 	return false;
 }
 

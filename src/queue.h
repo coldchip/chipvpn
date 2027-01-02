@@ -1,6 +1,11 @@
 #ifndef QUEUE_H
 #define QUEUE_H
 
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
 #include "address.h"
 
 #define CHIPVPN_QUEUE_ENTRY_SIZE 8192U
@@ -12,11 +17,11 @@ typedef struct {
 } chipvpn_queue_entry_t;
 
 typedef struct {
-    chipvpn_queue_entry_t *pool;
-    size_t head;
-    size_t tail;
-    size_t size;
-    size_t total_size;
+	chipvpn_queue_entry_t *pool;
+	size_t head;
+	size_t tail;
+	size_t size;
+	size_t total_size;
 } chipvpn_queue_t;
 
 typedef struct {
@@ -39,5 +44,9 @@ size_t                  chipvpn_queue_push_vector(chipvpn_queue_t *queue, chipvp
 size_t                  chipvpn_queue_pop_vector(chipvpn_queue_t *queue, chipvpn_queue_vector_t *vector, size_t size, chipvpn_address_t *address);
 
 void                    chipvpn_queue_cleanup(chipvpn_queue_t *queue);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

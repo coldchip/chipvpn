@@ -15,13 +15,11 @@ extern "C"
 #include "bitmap.h"
 #include "packet.h"
 #include "util.h"
+#include "types.h"
 
 /* session timers (wireguard compliant) */
 #define CHIPVPN_REKEY_AFTER_TIME     120000ULL
 #define CHIPVPN_REJECT_AFTER_TIME    180000ULL
-
-typedef struct chipvpn_device_t chipvpn_device_t;
-typedef struct chipvpn_peer_t   chipvpn_peer_t;
 
 enum {
 	CHIPVPN_NOISE_OK = 0,
@@ -38,7 +36,7 @@ typedef struct {
 	bool initiator;
 	/* last timestamp when session was first derived */
 	uint64_t last_created;
-	
+
 	/* inbound id and key */
 	struct {
 		uint32_t id;

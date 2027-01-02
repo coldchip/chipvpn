@@ -9,7 +9,6 @@
 #include "poly1305-m32.h"
 #endif
 
-
 void chipvpn_poly1305_update(chipvpn_poly1305_t *ctx, const uint8_t *m, size_t bytes) {
 	chipvpn_poly1305_state_t *st = (chipvpn_poly1305_state_t *)ctx;
 	size_t i;

@@ -36,7 +36,7 @@ bool chipvpn_udp_init(chipvpn_udp_t *udp) {
 		close(fd);
 		return false;
 	}
-	
+
 	if(!chipvpn_queue_init(&udp->rx_queue, 32)) {
 		chipvpn_queue_cleanup(&udp->tx_queue);
 		close(fd);
@@ -77,7 +77,7 @@ bool chipvpn_udp_bind(chipvpn_udp_t *udp, chipvpn_address_t *address) {
 		} else {
 			return false;
 		}
-		
+
 		sa6->sin6_port = htons(address->port);
 		len = sizeof(*sa6);
 	} else if(udp->family == AF_INET && address->type == CHIPVPN_ADDRESS_IPV4) {
@@ -113,7 +113,7 @@ static inline bool chipvpn_udp_raw_read(chipvpn_udp_t *udp, chipvpn_queue_entry_
 				entry->address.type = CHIPVPN_ADDRESS_IPV6;
 				memcpy(&entry->address.ipv6, &sa6->sin6_addr, sizeof(sa6->sin6_addr));
 			}
-			
+
 			entry->address.port = ntohs(sa6->sin6_port);
 		} else if(udp->family == AF_INET) {
 			struct sockaddr_in *sa4 = (struct sockaddr_in *)&ss;
@@ -124,7 +124,7 @@ static inline bool chipvpn_udp_raw_read(chipvpn_udp_t *udp, chipvpn_queue_entry_
 			return false;
 		}
 	}
-		
+
 	if(r <= 0) {
 		return false;
 	}
@@ -181,8 +181,16 @@ static inline bool chipvpn_udp_raw_write(chipvpn_udp_t *udp, chipvpn_queue_entry
 }
 
 void chipvpn_udp_preselect(chipvpn_udp_t *udp, fd_set *rdset, fd_set *wdset, int *max) {
-	if(chipvpn_queue_push_acquire(&udp->rx_queue)) FD_SET(udp->fd, rdset); else FD_CLR(udp->fd, rdset);
-	if(chipvpn_queue_pop_acquire(&udp->tx_queue))  FD_SET(udp->fd, wdset); else FD_CLR(udp->fd, wdset);
+	if(chipvpn_queue_push_acquire(&udp->rx_queue)) {
+		FD_SET(udp->fd, rdset);
+	} else {
+		FD_CLR(udp->fd, rdset);
+	}
+	if(chipvpn_queue_pop_acquire(&udp->tx_queue)) {
+		FD_SET(udp->fd, wdset);
+	} else {
+		FD_CLR(udp->fd, wdset);
+	}
 
 	*max = CHIPVPN_MAX(*max, udp->fd);
 }

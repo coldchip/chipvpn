@@ -87,12 +87,12 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 	uint8_t encrypted_empty[CHACHA20_POLY1305_ENC_LEN(0)];
 
 	bool success = chipvpn_chacha20_poly1305_encrypt(
-		peer->keyring.curr.outbound.key, 
-		encrypted_empty, 
-		encrypted_empty, 
-		0, 
-		peer->keyring.curr.counter, 
-		NULL, 
+		peer->keyring.curr.outbound.key,
+		encrypted_empty,
+		encrypted_empty,
+		0,
+		peer->keyring.curr.counter,
+		NULL,
 		0
 	);
 
@@ -107,7 +107,7 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 	peer->last_transmission = chipvpn_get_tick();
 
 	chipvpn_queue_vector_t vector[] = {
-		{ .data = &header, .size = sizeof(header) }, 
+		{ .data = &header, .size = sizeof(header) },
 		{ .data = encrypted_empty, .size = sizeof(encrypted_empty) }
 	};
 
@@ -210,37 +210,37 @@ bool chipvpn_peer_ack_arm(chipvpn_peer_t *peer, int state) {
 }
 
 /* peer state predicates */
-bool chipvpn_peer_has_endpoint(chipvpn_peer_t *p) {
-	return p->config.endpoint.type != CHIPVPN_ADDRESS_NONE && p->config.endpoint.port > 0U;
+bool chipvpn_peer_has_endpoint(chipvpn_peer_t *peer) {
+	return peer->config.endpoint.type != CHIPVPN_ADDRESS_NONE && peer->config.endpoint.port > 0U;
 }
 
-bool chipvpn_peer_has_session(chipvpn_peer_t *p) {
-	return chipvpn_noise_session_active(&p->keyring.curr);
+bool chipvpn_peer_has_session(chipvpn_peer_t *peer) {
+	return chipvpn_noise_session_active(&peer->keyring.curr);
 }
 
 /* deadlines: the tick each timer runs out at, armed or not */
-uint64_t chipvpn_peer_next_overdue_tx(chipvpn_peer_t *p) {
-	return p->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT;
+uint64_t chipvpn_peer_next_overdue_tx(chipvpn_peer_t *peer) {
+	return peer->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT + CHIPVPN_REKEY_TIMEOUT;
 }
 
-uint64_t chipvpn_peer_next_overdue_rx(chipvpn_peer_t *p) {
-	return p->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT;
+uint64_t chipvpn_peer_next_overdue_rx(chipvpn_peer_t *peer) {
+	return peer->last_ack + CHIPVPN_KEEPALIVE_TIMEOUT;
 }
 
-uint64_t chipvpn_peer_next_retry(chipvpn_peer_t *p) {
-	return p->last_initiation + CHIPVPN_REKEY_TIMEOUT;
+uint64_t chipvpn_peer_next_retry(chipvpn_peer_t *peer) {
+	return peer->last_initiation + CHIPVPN_REKEY_TIMEOUT;
 }
 
-uint64_t chipvpn_peer_next_keepalive(chipvpn_peer_t *p) {
-	return p->last_transmission + p->config.keepalive;
+uint64_t chipvpn_peer_next_keepalive(chipvpn_peer_t *peer) {
+	return peer->last_transmission + peer->config.keepalive;
 }
 
-uint64_t chipvpn_peer_next_ipc_confirm(chipvpn_peer_t *p) {
-	return p->last_ipc_tx + CHIPVPN_IPC_INTERVAL;
+uint64_t chipvpn_peer_next_ipc_confirm(chipvpn_peer_t *peer) {
+	return peer->last_ipc_tx + CHIPVPN_IPC_INTERVAL;
 }
 
-uint64_t chipvpn_peer_next_ipc_expiry(chipvpn_peer_t *p) {
-	return p->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY;
+uint64_t chipvpn_peer_next_ipc_expiry(chipvpn_peer_t *peer) {
+	return peer->last_ipc_rx + CHIPVPN_EPHEMERAL_EXPIRY;
 }
 
 /* top-level event timer functions */
@@ -291,20 +291,20 @@ uint64_t chipvpn_peer_next_event(chipvpn_peer_t *peer) {
 }
 
 /* boolean predicates, true once the event's tick has come */
-bool chipvpn_peer_rekey_due(chipvpn_peer_t *p) {
-	return chipvpn_timer_event_due(chipvpn_peer_rekey_at(p));
+bool chipvpn_peer_rekey_due(chipvpn_peer_t *peer) {
+	return chipvpn_timer_event_due(chipvpn_peer_rekey_at(peer));
 }
 
-bool chipvpn_peer_keepalive_due(chipvpn_peer_t *p) {
-	return chipvpn_timer_event_due(chipvpn_peer_keepalive_at(p));
+bool chipvpn_peer_keepalive_due(chipvpn_peer_t *peer) {
+	return chipvpn_timer_event_due(chipvpn_peer_keepalive_at(peer));
 }
 
-bool chipvpn_peer_confirm_due(chipvpn_peer_t *p) {
-	return chipvpn_timer_event_due(chipvpn_peer_confirm_at(p));
+bool chipvpn_peer_confirm_due(chipvpn_peer_t *peer) {
+	return chipvpn_timer_event_due(chipvpn_peer_confirm_at(peer));
 }
 
-bool chipvpn_peer_expire_due(chipvpn_peer_t *p) {
-	return chipvpn_timer_event_due(chipvpn_peer_expire_at(p));
+bool chipvpn_peer_expire_due(chipvpn_peer_t *peer) {
+	return chipvpn_timer_event_due(chipvpn_peer_expire_at(peer));
 }
 
 /* chipvpn peer service */
@@ -317,9 +317,9 @@ uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, ch
 	/* whenever peer requires a rekey */
 	if(chipvpn_peer_rekey_due(peer)) {
 		chipvpn_peer_send_auth(
-			peer, 
-			device, 
-			udp, 
+			peer,
+			device,
+			udp,
 			chipvpn_peer_has_endpoint(peer) ? &peer->config.endpoint : &peer->address
 		);
 	}
@@ -340,7 +340,7 @@ uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, ch
 void chipvpn_peer_free(chipvpn_peer_t *peer) {
 	chipvpn_trie_cleanup(&peer->firewall_inbound);
 	chipvpn_trie_cleanup(&peer->firewall_outbound);
-	
+
 	chipvpn_secure_zero(peer, sizeof(*peer));
 
 	free(peer);

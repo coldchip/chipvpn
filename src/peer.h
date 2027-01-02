@@ -23,6 +23,7 @@ extern "C"
 #include "blake2s.h"
 #include "noise.h"
 #include "util.h"
+#include "types.h"
 
 /* peer timers (wireguard compliant) */
 #define CHIPVPN_KEEPALIVE_TIMEOUT    10000ULL
@@ -43,7 +44,7 @@ enum {
 
 #define PEER_MAX_ALLOWEDIPS 32
 
-typedef struct chipvpn_peer_t {
+struct chipvpn_peer_t {
 	chipvpn_list_node_t      node;
 	chipvpn_trie_node_t     *node_allow;
 	chipvpn_hashtable_node_t node_pubkey;
@@ -100,13 +101,13 @@ typedef struct chipvpn_peer_t {
 	uint64_t last_ack;
 	/* keepalive timeout state that dictates the next timeout action */
 	int ack_state;
-} chipvpn_peer_t;
+};
 
 chipvpn_peer_t         *chipvpn_peer_create(void);
 
 bool                    chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);
 bool                    chipvpn_peer_send_auth_reply(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address);
-bool                    chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *socket);
+bool                    chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp);
 bool                    chipvpn_peer_send_ipc(chipvpn_peer_t *peer, chipvpn_ipc_t *ipc);
 
 bool                    chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_address_t *address, bool initiator);
@@ -120,16 +121,16 @@ bool                    chipvpn_peer_ack_clear(chipvpn_peer_t *peer, int state);
 bool                    chipvpn_peer_ack_arm(chipvpn_peer_t *peer, int state);
 
 /* peer state predicates */
-bool                    chipvpn_peer_has_endpoint(chipvpn_peer_t *p);
-bool                    chipvpn_peer_has_session(chipvpn_peer_t *p);
+bool                    chipvpn_peer_has_endpoint(chipvpn_peer_t *peer);
+bool                    chipvpn_peer_has_session(chipvpn_peer_t *peer);
 
 /* deadlines: the tick each timer runs out at, armed or not */
-uint64_t                chipvpn_peer_next_overdue_tx(chipvpn_peer_t *p);
-uint64_t                chipvpn_peer_next_overdue_rx(chipvpn_peer_t *p);
-uint64_t                chipvpn_peer_next_retry(chipvpn_peer_t *p);
-uint64_t                chipvpn_peer_next_keepalive(chipvpn_peer_t *p);
-uint64_t                chipvpn_peer_next_ipc_confirm(chipvpn_peer_t *p);
-uint64_t                chipvpn_peer_next_ipc_expiry(chipvpn_peer_t *p);
+uint64_t                chipvpn_peer_next_overdue_tx(chipvpn_peer_t *peer);
+uint64_t                chipvpn_peer_next_overdue_rx(chipvpn_peer_t *peer);
+uint64_t                chipvpn_peer_next_retry(chipvpn_peer_t *peer);
+uint64_t                chipvpn_peer_next_keepalive(chipvpn_peer_t *peer);
+uint64_t                chipvpn_peer_next_ipc_confirm(chipvpn_peer_t *peer);
+uint64_t                chipvpn_peer_next_ipc_expiry(chipvpn_peer_t *peer);
 
 /* top-level event timer functions */
 uint64_t                chipvpn_peer_rekey_at(chipvpn_peer_t *peer);
@@ -139,10 +140,10 @@ uint64_t                chipvpn_peer_expire_at(chipvpn_peer_t *peer);
 uint64_t                chipvpn_peer_next_event(chipvpn_peer_t *peer);
 
 /* boolean predicates, true once the event's tick has come */
-bool                    chipvpn_peer_rekey_due(chipvpn_peer_t *p);
-bool                    chipvpn_peer_keepalive_due(chipvpn_peer_t *p);
-bool                    chipvpn_peer_confirm_due(chipvpn_peer_t *p);
-bool                    chipvpn_peer_expire_due(chipvpn_peer_t *p);
+bool                    chipvpn_peer_rekey_due(chipvpn_peer_t *peer);
+bool                    chipvpn_peer_keepalive_due(chipvpn_peer_t *peer);
+bool                    chipvpn_peer_confirm_due(chipvpn_peer_t *peer);
+bool                    chipvpn_peer_expire_due(chipvpn_peer_t *peer);
 
 uint64_t                chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, chipvpn_udp_t *udp, chipvpn_ipc_t *ipc);
 

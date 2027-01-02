@@ -94,7 +94,7 @@ bool chipvpn_cookie_check_mac1(chipvpn_device_t *device, const void *packet, siz
 
 	chipvpn_cookie_compute_mac1(packet, mac1_offset, computed_mac1, device->static_public);
 
-	return chipvpn_secure_memcmp((const uint8_t*)packet + mac1_offset, computed_mac1, sizeof(computed_mac1)) == 0;
+	return chipvpn_secure_memcmp((const uint8_t *)packet + mac1_offset, computed_mac1, sizeof(computed_mac1)) == 0;
 }
 
 bool chipvpn_cookie_check_mac2(chipvpn_device_t *device, const void *packet, size_t size, chipvpn_address_t *address) {
@@ -115,13 +115,13 @@ bool chipvpn_cookie_check_mac2(chipvpn_device_t *device, const void *packet, siz
 	chipvpn_cookie_compute_mac2(packet, mac2_offset, computed_mac2, cookie);
 	chipvpn_secure_zero(cookie, sizeof(cookie));
 
-	return chipvpn_secure_memcmp((const uint8_t*)packet + mac2_offset, computed_mac2, sizeof(computed_mac2)) == 0;
+	return chipvpn_secure_memcmp((const uint8_t *)packet + mac2_offset, computed_mac2, sizeof(computed_mac2)) == 0;
 }
 
 /* write mac1 & mac2 into the last two fields of a handshake packet we are about to send */
 void chipvpn_cookie_add_macs(chipvpn_peer_t *peer, void *packet, size_t size) {
-	uint8_t *mac1 = (uint8_t*)packet + size - 2 * BLAKE2S_MAC_SIZE;
-	uint8_t *mac2 = (uint8_t*)packet + size - BLAKE2S_MAC_SIZE;
+	uint8_t *mac1 = (uint8_t *)packet + size - 2 * BLAKE2S_MAC_SIZE;
+	uint8_t *mac2 = (uint8_t *)packet + size - BLAKE2S_MAC_SIZE;
 
 	/* get the cookie (if exists) */
 	const uint8_t *cookie = chipvpn_cookie_fresh(&peer->cookie) ? peer->cookie.value : NULL;
@@ -193,7 +193,9 @@ int chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, 
 	uint32_t index = le32toh(packet->receiver_index);
 
 	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_handshake(device, index);
-	if(!peer)       peer = chipvpn_device_lookup_peer_by_index(device, NULL, index);
+	if(!peer) {
+		peer = chipvpn_device_lookup_peer_by_index(device, NULL, index);
+	}
 
 	if(!peer) {
 		return CHIPVPN_COOKIE_ERR_LOOKUP;

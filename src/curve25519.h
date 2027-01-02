@@ -1,10 +1,10 @@
 #ifndef CURVE25519_H
 #define CURVE25519_H
 
-
 #ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
+extern "C"
+{
+#endif
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -16,6 +16,6 @@ bool chipvpn_curve25519_derive_public(uint8_t *public_key, const uint8_t *privat
 
 #ifdef __cplusplus
 }
-#endif /* __cplusplus */
+#endif
 
-#endif /* #ifndef CURVE25519_H */
+#endif

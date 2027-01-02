@@ -50,15 +50,15 @@ bool chipvpn_packet_parse_ip(const uint8_t *data, size_t size, chipvpn_address_t
 			const chipvpn_ipv4_hdr_t *hdr = (const chipvpn_ipv4_hdr_t *)data;
 
 			if(src) {
-				src->type = CHIPVPN_ADDRESS_IPV4; 
+				src->type = CHIPVPN_ADDRESS_IPV4;
 				src->ipv4 = hdr->src_addr;
 			}
 
 			if(dst) {
-				dst->type = CHIPVPN_ADDRESS_IPV4; 
+				dst->type = CHIPVPN_ADDRESS_IPV4;
 				dst->ipv4 = hdr->dst_addr;
 			}
-			
+
 			return true;
 		}
 		case 6: {

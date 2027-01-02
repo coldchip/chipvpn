@@ -23,7 +23,7 @@ void chipvpn_noise_init(uint8_t *chain_key, uint8_t *hash_key, const uint8_t *pe
 	chipvpn_blake2s(chain_key, BLAKE2S_HASH_SIZE, NULL, 0, protocol, sizeof(protocol) - 1);
 	memcpy(hash_key, chain_key, BLAKE2S_HASH_SIZE);
 
-	chipvpn_noise_concat(hash_key, (const uint8_t*)identifier, sizeof(identifier) - 1);
+	chipvpn_noise_concat(hash_key, (const uint8_t *)identifier, sizeof(identifier) - 1);
 	chipvpn_noise_concat(hash_key, peer_pub, CURVE25519_KEY_SIZE);
 }
 
@@ -385,10 +385,18 @@ void chipvpn_noise_keyring_derive(chipvpn_noise_keyring_t *keyring, chipvpn_nois
 }
 
 chipvpn_noise_session_t *chipvpn_noise_keyring_lookup(chipvpn_noise_keyring_t *keyring, uint32_t index) {
-	if(index == 0) return NULL;
-	if(index == keyring->curr.inbound.id && chipvpn_noise_session_active(&keyring->curr)) return &keyring->curr;
-	if(index == keyring->prev.inbound.id && chipvpn_noise_session_active(&keyring->prev)) return &keyring->prev;
-	if(index == keyring->next.inbound.id && chipvpn_noise_session_active(&keyring->next)) return &keyring->next;
+	if(index == 0) {
+		return NULL;
+	}
+	if(index == keyring->curr.inbound.id && chipvpn_noise_session_active(&keyring->curr)) {
+		return &keyring->curr;
+	}
+	if(index == keyring->prev.inbound.id && chipvpn_noise_session_active(&keyring->prev)) {
+		return &keyring->prev;
+	}
+	if(index == keyring->next.inbound.id && chipvpn_noise_session_active(&keyring->next)) {
+		return &keyring->next;
+	}
 	return NULL;
 }
 
@@ -428,6 +436,6 @@ uint64_t chipvpn_noise_keyring_prune_at(chipvpn_noise_keyring_t *keyring) {
 	);
 }
 
-bool chipvpn_noise_keyring_prune_due(chipvpn_noise_keyring_t *keyring) { 
+bool chipvpn_noise_keyring_prune_due(chipvpn_noise_keyring_t *keyring) {
 	return chipvpn_timer_event_due(chipvpn_noise_keyring_prune_at(keyring));
 }

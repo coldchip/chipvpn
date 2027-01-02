@@ -35,7 +35,7 @@ typedef struct __attribute__((__packed__)) {
 	uint32_t dst_addr;
 } chipvpn_ipv4_hdr_t;
 
-typedef struct __attribute__((packed)) {
+typedef struct __attribute__((__packed__)) {
 	uint32_t vtc_flow;
 	uint16_t payload_len;
 	uint8_t  next_header;

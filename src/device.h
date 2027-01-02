@@ -25,6 +25,7 @@ extern "C"
 #include "trie.h"
 #include "hashtable.h"
 #include "timer.h"
+#include "types.h"
 
 #ifdef __linux__
 #define IFF_TUN 0x0001
@@ -52,11 +53,11 @@ enum {
 	CHIPVPN_DASHBOARD_ONLINE
 };
 
-typedef struct chipvpn_device_t {
+struct chipvpn_device_t {
 	int fd;
 	char dev[IF_NAMESIZE];
 	int mtu;
-	
+
 	/* master copy, trie, hash and timer lookup of peers */
 	chipvpn_list_t      peers;
 	chipvpn_trie_t      peers_allow;
@@ -79,7 +80,7 @@ typedef struct chipvpn_device_t {
 
 	char *postup;
 	char *postdown;
-} chipvpn_device_t;
+};
 
 bool                    chipvpn_device_init(chipvpn_device_t *device);
 

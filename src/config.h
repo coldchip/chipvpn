@@ -2,8 +2,9 @@
 #define CONFIG_H
 
 #ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
+extern "C"
+{
+#endif
 
 #include "chipvpn.h"
 

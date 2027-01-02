@@ -1,5 +1,5 @@
-#ifndef POLY1305_DONNA_H
-#define POLY1305_DONNA_H
+#ifndef POLY1305_H
+#define POLY1305_H
 
 #ifdef __cplusplus
 extern "C"
@@ -25,4 +25,4 @@ void chipvpn_poly1305_auth(uint8_t *mac, const uint8_t *m, size_t bytes, const u
 }
 #endif
 
-#endif /* POLY1305_DONNA_H */
+#endif

@@ -234,8 +234,16 @@ void chipvpn_ipc_preselect(chipvpn_ipc_t *ipc, fd_set *rdset, fd_set *wdset, int
 		FD_SET(ipc->fd, wdset);
 		FD_CLR(ipc->fd, rdset);
 	} else {
-		if(chipvpn_ipc_buf_free(&ipc->rx) > 0) FD_SET(ipc->fd, rdset); else FD_CLR(ipc->fd, rdset);
-		if(chipvpn_ipc_buf_used(&ipc->tx) > 0) FD_SET(ipc->fd, wdset); else FD_CLR(ipc->fd, wdset);
+		if(chipvpn_ipc_buf_free(&ipc->rx) > 0) {
+			FD_SET(ipc->fd, rdset);
+		} else {
+			FD_CLR(ipc->fd, rdset);
+		}
+		if(chipvpn_ipc_buf_used(&ipc->tx) > 0) {
+			FD_SET(ipc->fd, wdset);
+		} else {
+			FD_CLR(ipc->fd, wdset);
+		}
 	}
 
 	*max = CHIPVPN_MAX(*max, ipc->fd);

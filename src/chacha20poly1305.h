@@ -1,8 +1,6 @@
 #ifndef CHACHA20POLY1305_H
 #define CHACHA20POLY1305_H
 
-#include "poly1305.h"
-
 #ifdef __cplusplus
 extern "C"
 {
@@ -11,6 +9,7 @@ extern "C"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "poly1305.h"
 
 #define CHACHA20_POLY1305_ENC_LEN(plain_len) ((plain_len) + POLY1305_MAC_SIZE)
 #define CHACHA20_POLY1305_DEC_LEN(plain_len) ((plain_len) - POLY1305_MAC_SIZE)

@@ -1,10 +1,13 @@
-/*
-	poly1305 implementation using 64 bit * 64 bit = 128 bit multiplication and 128 bit addition
+#ifndef POLY1305_M64_H
+#define POLY1305_M64_H
 
-	numbers are kept in base 2^64:
-		r = r0 + r1 * 2^64               (clamped, so r0, r1 < 2^60 and r1 is a multiple of 4)
-		h = h0 + h1 * 2^64 + h2 * 2^128  (only partly reduced mod 2^130 - 5, h2 stays below 8)
-*/
+/*
+ * poly1305 implementation using 64 bit * 64 bit = 128 bit multiplication and 128 bit addition
+ *
+ * numbers are kept in base 2^64:
+ *     r = r0 + r1 * 2^64               (clamped, so r0, r1 < 2^60 and r1 is a multiple of 4)
+ *     h = h0 + h1 * 2^64 + h2 * 2^128  (only partly reduced mod 2^130 - 5, h2 stays below 8)
+ */
 
 #ifdef __cplusplus
 extern "C"
@@ -100,7 +103,6 @@ static void chipvpn_poly1305_blocks(chipvpn_poly1305_state_t *st, const uint8_t 
 	st->h[2] = h2;
 }
 
-
 POLY1305_NOINLINE void chipvpn_poly1305_finish(chipvpn_poly1305_t *ctx, uint8_t *mac) {
 	chipvpn_poly1305_state_t *st = (chipvpn_poly1305_state_t *)ctx;
 	uint128_t h, g, mask;
@@ -146,4 +148,6 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(chipvpn_poly1305_t *ctx, uint8_t 
 
 #ifdef __cplusplus
 }
+#endif
+
 #endif

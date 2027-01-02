@@ -12,9 +12,7 @@ extern "C"
 #include "address.h"
 #include "blake2s.h"
 #include "packet.h"
-
-typedef struct chipvpn_device_t chipvpn_device_t;
-typedef struct chipvpn_peer_t   chipvpn_peer_t;
+#include "types.h"
 
 /* overload timers (wireguard compliant) */
 #define CHIPVPN_OVERLOAD_RATE    100U

@@ -83,10 +83,10 @@ bool chipvpn_ratelimit_match(chipvpn_ratelimit_t *ratelimit, chipvpn_address_t *
 			break;
 		}
 
-		/* 
+		/*
 		 * an unused or fully refilled entry can go to a new source without losing anything,
-		 * its owner would come back to a full bucket either way 
-		*/
+		 * its owner would come back to a full bucket either way
+		 */
 		if(!spare && (e->type == CHIPVPN_ADDRESS_NONE || chipvpn_ratelimit_refill(e, now) == CHIPVPN_RATELIMIT_MAX_TOKENS)) {
 			spare = e;
 		}

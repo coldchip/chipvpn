@@ -66,7 +66,7 @@ void chipvpn_poll(chipvpn_t *vpn, uint64_t timeout) {
 	FD_ZERO(&wdset);
 
 	chipvpn_fdset(vpn, &rdset, &wdset, &max);
-	
+
 	if(select(max + 1, &rdset, &wdset, NULL, &tv) <= 0) {
 		return;
 	}
@@ -118,7 +118,7 @@ static void chipvpn_handle_auth(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 		return;
 	}
 
-	chipvpn_packet_auth_t *packet = (chipvpn_packet_auth_t*)buffer;
+	chipvpn_packet_auth_t *packet = (chipvpn_packet_auth_t *)buffer;
 
 	/* mac1, and mac2 + ratelimit when overloaded */
 	if(!chipvpn_validate_handshake(vpn, packet, size, le32toh(packet->sender_index), packet->mac1, address)) {
@@ -148,7 +148,7 @@ static void chipvpn_handle_auth_reply(chipvpn_t *vpn, uint8_t *buffer, size_t si
 		return;
 	}
 
-	chipvpn_packet_auth_reply_t *packet = (chipvpn_packet_auth_reply_t*)buffer;
+	chipvpn_packet_auth_reply_t *packet = (chipvpn_packet_auth_reply_t *)buffer;
 
 	/* mac1, and mac2 + ratelimit when overloaded */
 	if(!chipvpn_validate_handshake(vpn, packet, size, le32toh(packet->sender_index), packet->mac1, address)) {
@@ -172,7 +172,7 @@ static void chipvpn_handle_cookie(chipvpn_t *vpn, uint8_t *buffer, size_t size) 
 		return;
 	}
 
-	chipvpn_packet_cookie_t *packet = (chipvpn_packet_cookie_t*)buffer;
+	chipvpn_packet_cookie_t *packet = (chipvpn_packet_cookie_t *)buffer;
 
 	chipvpn_peer_t *peer = NULL;
 
@@ -190,7 +190,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 		return;
 	}
 
-	chipvpn_packet_data_t *header       = (chipvpn_packet_data_t*)buffer;
+	chipvpn_packet_data_t *header       = (chipvpn_packet_data_t *)buffer;
 	uint32_t               index        = le32toh(header->receiver_index);
 	uint64_t               counter      = le64toh(header->counter);
 	uint8_t               *payload      = header->payload;
@@ -206,12 +206,12 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 
 	/* attempt to decrypt packet in place, the ciphertext and its tag become payload_size bytes of plaintext */
 	bool success = chipvpn_chacha20_poly1305_decrypt(
-		session->inbound.key, 
-		payload, 
-		payload, 
-		size - sizeof(*header), 
-		counter, 
-		NULL, 
+		session->inbound.key,
+		payload,
+		payload,
+		size - sizeof(*header),
+		counter,
+		NULL,
 		0
 	);
 
@@ -345,12 +345,12 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 
 		/* attempt to encrypt packet in place, the tag goes after the padded data */
 		bool success = chipvpn_chacha20_poly1305_encrypt(
-			peer->keyring.curr.outbound.key, 
-			buffer, 
-			buffer, 
-			padded, 
-			peer->keyring.curr.counter, 
-			NULL, 
+			peer->keyring.curr.outbound.key,
+			buffer,
+			buffer,
+			padded,
+			peer->keyring.curr.counter,
+			NULL,
 			0
 		);
 
@@ -370,7 +370,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		peer->delta_tx += r;
 
 		chipvpn_queue_vector_t vector[] = {
-			{ .data = &header, .size = sizeof(header) }, 
+			{ .data = &header, .size = sizeof(header) },
 			{ .data = buffer, .size = CHACHA20_POLY1305_ENC_LEN(padded) }
 		};
 

@@ -4,7 +4,6 @@
 #include <string.h>
 #include <stdio.h>
 #include <inttypes.h>
-#include <time.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <arpa/inet.h>
@@ -13,12 +12,12 @@
 #include "config.h"
 #include "chipvpn.h"
 
-volatile sig_atomic_t quit = 0;
+static volatile sig_atomic_t chipvpn_quit = 0;
 
 static void chipvpn_terminate(int type) {
 	(void)type;
 
-	quit = 1;
+	chipvpn_quit = 1;
 }
 
 static bool chipvpn_is_endpoint(const char *arg) {
@@ -108,9 +107,9 @@ static int chipvpn_main(int argc, char const **argv) {
 		}
 	}
 
-	while(!quit) {
+	while(!chipvpn_quit) {
 		chipvpn_poll(&vpn, 200);
-		if(!quit) {
+		if(!chipvpn_quit) {
 			chipvpn_service(&vpn);
 		}
 	}

@@ -25,7 +25,7 @@ char *chipvpn_strdup(const char *s) {
 	if(new == NULL) {
 		return NULL;
 	}
-	return (char*)memcpy(new, s, len);
+	return (char *)memcpy(new, s, len);
 }
 
 char *chipvpn_read_file(const char *file) {
@@ -38,7 +38,7 @@ char *chipvpn_read_file(const char *file) {
 	char *p = malloc(fsize + 1);
 	fseek(infp, 0, SEEK_SET);
 
-	if(fread((char*)p, 1, fsize, infp)) {}
+	if(fread((char *)p, 1, fsize, infp)) {}
 
 	fclose(infp);
 	*(p + fsize) = '\0';
@@ -188,10 +188,12 @@ void chipvpn_secure_zero(void *v, size_t n) {
 }
 
 void chipvpn_tai64n(uint8_t *output) {
-	// See https://cr.yp.to/libtai/tai64.html
-	// 64-bit TAI seconds + 32-bit nanoseconds, big-endian.
-	// The clock must not run backwards across reboots (NTP-synced or preserved),
-	// or the WireGuard peer rejects the handshake as a replay.
+	/*
+	 * see https://cr.yp.to/libtai/tai64.html
+	 * 64-bit TAI seconds + 32-bit nanoseconds, big-endian.
+	 * the clock must not run backwards across reboots (NTP-synced or preserved),
+	 * or the WireGuard peer rejects the handshake as a replay.
+	 */
 	uint64_t millis = chipvpn_get_realtime();
 
 	uint64_t seconds = 0x400000000000000aULL + (millis / 1000);

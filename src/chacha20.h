@@ -1,8 +1,9 @@
 #ifndef CHACHA20_H
 #define CHACHA20_H
 
-#ifdef __cplusplus 
-extern "C" {
+#ifdef __cplusplus
+extern "C"
+{
 #endif
 
 #include <assert.h>
@@ -26,7 +27,7 @@ void chipvpn_chacha20_xcrypt_block(chipvpn_chacha20_t *ctx);
 void chipvpn_chacha20_xcrypt(chipvpn_chacha20_t *ctx, uint8_t *bytes, size_t size);
 void chipvpn_hchacha20(uint8_t *out, const uint8_t *key, const uint8_t *nonce);
 
-#ifdef __cplusplus 
+#ifdef __cplusplus
 }
 #endif
 

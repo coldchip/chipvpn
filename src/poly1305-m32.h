@@ -1,6 +1,10 @@
+#ifndef POLY1305_M32_H
+#define POLY1305_M32_H
+
 /*
-	poly1305 implementation using 32 bit * 32 bit = 64 bit multiplication and 64 bit addition
-*/
+ * poly1305 implementation using 32 bit * 32 bit = 64 bit multiplication and 64 bit addition
+ */
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -197,4 +201,6 @@ POLY1305_NOINLINE void chipvpn_poly1305_finish(chipvpn_poly1305_t *ctx, uint8_t 
 
 #ifdef __cplusplus
 }
+#endif
+
 #endif
