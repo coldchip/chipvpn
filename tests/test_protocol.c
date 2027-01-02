@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <sys/resource.h>
+#include <signal.h>
 #include "test.h"
 #include "chipvpn.h"
 #include "config.h"
@@ -850,6 +851,16 @@ static void test_config_lines_take_effect_as_they_arrive(void) {
 	node_cleanup(&n);
 }
 
+static void test_hooks_get_the_default_sigpipe(void) {
+	void (*saved)(int) = signal(SIGPIPE, SIG_IGN);
+
+	TEST_ASSERT(chipvpn_run_command("true"));
+	TEST_ASSERT(!chipvpn_run_command("kill -PIPE $$"));
+
+	/* and the daemon still ignores it afterwards */
+	TEST_ASSERT(signal(SIGPIPE, saved) == SIG_IGN);
+}
+
 static void test_real_udp_and_ipc_sockets(void) {
 	chipvpn_udp_t u1 = {0}, u2 = {0};
 	TEST_ASSERT(chipvpn_udp_init(&u1));
@@ -977,6 +988,7 @@ int main(void) {
 	TEST_RUN(test_ephemeral_peer_expiry);
 	TEST_RUN(test_ipc_key_commands);
 	TEST_RUN(test_config_lines_take_effect_as_they_arrive);
+	TEST_RUN(test_hooks_get_the_default_sigpipe);
 	TEST_RUN(test_real_udp_and_ipc_sockets);
 	TEST_RUN(test_udp_refuses_fds_select_cannot_watch);
 	TEST_SUMMARY("test_protocol");

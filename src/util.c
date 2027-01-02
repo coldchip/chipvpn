@@ -18,6 +18,7 @@
 #include <stddef.h>
 #include <time.h>
 #include <stdarg.h>
+#include <signal.h>
 
 char *chipvpn_strdup(const char *s) {
 	size_t len = strlen(s) + 1;
@@ -115,7 +116,14 @@ bool chipvpn_run_command(const char *command) {
 		return false;
 	}
 
+	struct sigaction dfl = { .sa_handler = SIG_DFL };
+	struct sigaction old;
+	sigemptyset(&dfl.sa_mask);
+
+	sigaction(SIGPIPE, &dfl, &old);
 	int status = system(command);
+	sigaction(SIGPIPE, &old, NULL);
+
 	if(status == -1) {
 		return false;
 	}
