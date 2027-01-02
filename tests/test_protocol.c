@@ -98,7 +98,7 @@ static int ipc_connect_controller(chipvpn_ipc_t *ipc) {
 static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, chipvpn_address_t *src_addr) {
 	size_t moved = 0;
 	while(chipvpn_queue_pop_acquire(&sender->vpn.udp.tx_queue) && chipvpn_queue_push_acquire(&receiver->vpn.udp.rx_queue)) {
-		uint8_t buf[QUEUE_ENTRY_SIZE];
+		uint8_t buf[CHIPVPN_QUEUE_ENTRY_SIZE];
 		chipvpn_address_t dst_addr = {0};
 		size_t n = chipvpn_queue_pop(&sender->vpn.udp.tx_queue, buf, sizeof(buf), &dst_addr);
 		chipvpn_queue_push(&receiver->vpn.udp.rx_queue, buf, n, src_addr);
@@ -110,7 +110,7 @@ static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, 
 /* config lines and packet handlers wake a peer whenever one of its events comes forward, so no timer is late */
 static void assert_timers_on_time(userspace_node_t *n) {
 	for(chipvpn_peer_t *peer = chipvpn_list_front(&n->vpn.device.peers); peer; peer = chipvpn_list_next(&peer->node)) {
-		TEST_ASSERT(LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
+		TEST_ASSERT(CHIPVPN_LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
 	}
 }
 
@@ -183,7 +183,7 @@ static void test_config_command_device_peer_and_remove(void) {
 
 	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_pubkey(&n.vpn.device, peer_pub);
 	TEST_ASSERT(peer != NULL);
-	TEST_ASSERT(peer->type == PEER_EPHEMERAL);
+	TEST_ASSERT(peer->type == CHIPVPN_PEER_EPHEMERAL);
 	TEST_ASSERT(peer->config.endpoint.port == 51820);
 	TEST_ASSERT(peer->config.allow_size == 2);
 	TEST_ASSERT(memcmp(peer->config.psk, psk, 32) == 0);
@@ -298,9 +298,9 @@ static void test_end_to_end_tunnel_ipv4_and_ipv6(void) {
 	 * dropped, and so is a full queue entry, whose tag would land past the end of the buffer it is encrypted in. a
 	 * dropped packet uses up no counter and adds nothing to tx
 	 */
-	static uint8_t big_in[QUEUE_ENTRY_SIZE], big_out[QUEUE_ENTRY_SIZE];
-	const size_t fits = QUEUE_ENTRY_SIZE - sizeof(chipvpn_packet_data_t) - POLY1305_MAC_SIZE;
-	const size_t sizes[] = { fits, fits + 1, QUEUE_ENTRY_SIZE };
+	static uint8_t big_in[CHIPVPN_QUEUE_ENTRY_SIZE], big_out[CHIPVPN_QUEUE_ENTRY_SIZE];
+	const size_t fits = CHIPVPN_QUEUE_ENTRY_SIZE - sizeof(chipvpn_packet_data_t) - POLY1305_MAC_SIZE;
+	const size_t sizes[] = { fits, fits + 1, CHIPVPN_QUEUE_ENTRY_SIZE };
 	for(size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
 		size_t   len     = sizes[i];
 		uint64_t counter = p_on_c->keyring.curr.counter;
@@ -556,7 +556,7 @@ static void test_endpoint_roaming_and_tamper_protection(void) {
 	chipvpn_queue_push(&client.vpn.device.rx_queue, pkt, len, NULL);
 	chipvpn_service(&client.vpn);
 
-	uint8_t wire[QUEUE_ENTRY_SIZE];
+	uint8_t wire[CHIPVPN_QUEUE_ENTRY_SIZE];
 	size_t wire_len = chipvpn_queue_pop(&client.vpn.udp.tx_queue, wire, sizeof(wire), NULL);
 	wire[wire_len - 1] ^= 0xFF; /* corrupt Poly1305 tag */
 	chipvpn_queue_push(&server.vpn.udp.rx_queue, wire, wire_len, &attacker_addr);
@@ -861,7 +861,7 @@ static void test_real_udp_and_ipc_sockets(void) {
 		chipvpn_udp_preselect(&u1, &rd, &wd, &m1);
 		chipvpn_udp_preselect(&u2, &rd, &wd, &m2);
 		struct timeval tv = {.tv_sec = 0, .tv_usec = 50000};
-		if(select(MAX(m1, m2) + 1, &rd, &wd, NULL, &tv) > 0) {
+		if(select(CHIPVPN_MAX(m1, m2) + 1, &rd, &wd, NULL, &tv) > 0) {
 			chipvpn_udp_postselect(&u1, &rd, &wd);
 			chipvpn_udp_postselect(&u2, &rd, &wd);
 		}

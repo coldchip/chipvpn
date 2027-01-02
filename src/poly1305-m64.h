@@ -23,17 +23,17 @@ extern "C"
 
 /* 17 + sizeof(size_t) + 7*sizeof(uint64_t) */
 /* may_alias: the state is stored in chipvpn_poly1305_t's opaque bytes, which have a different type */
-typedef struct __attribute__((may_alias)) poly1305_state_internal_t {
+typedef struct __attribute__((may_alias)) chipvpn_poly1305_state_t {
 	uint64_t r[2];
 	uint64_t h[3];
 	uint64_t pad[2];
 	size_t leftover;
 	uint8_t buffer[poly1305_block_size];
 	uint8_t final;
-} poly1305_state_internal_t;
+} chipvpn_poly1305_state_t;
 
 void chipvpn_poly1305_init(chipvpn_poly1305_t *ctx, const uint8_t *key) {
-	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
+	chipvpn_poly1305_state_t *st = (chipvpn_poly1305_state_t *)ctx;
 
 	/* r &= 0xffffffc0ffffffc0ffffffc0fffffff */
 	st->r[0] = chipvpn_load64le(&key[0]) & 0x0ffffffc0fffffffULL;
@@ -52,7 +52,7 @@ void chipvpn_poly1305_init(chipvpn_poly1305_t *ctx, const uint8_t *key) {
 	st->final = 0;
 }
 
-static void chipvpn_poly1305_blocks(poly1305_state_internal_t *st, const uint8_t *m, size_t bytes) {
+static void chipvpn_poly1305_blocks(chipvpn_poly1305_state_t *st, const uint8_t *m, size_t bytes) {
 	const uint64_t hibit = (st->final) ? 0 : 1; /* 1 << 128 */
 	const uint64_t r0 = st->r[0];
 	const uint64_t r1 = st->r[1];
@@ -102,7 +102,7 @@ static void chipvpn_poly1305_blocks(poly1305_state_internal_t *st, const uint8_t
 
 
 POLY1305_NOINLINE void chipvpn_poly1305_finish(chipvpn_poly1305_t *ctx, uint8_t *mac) {
-	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
+	chipvpn_poly1305_state_t *st = (chipvpn_poly1305_state_t *)ctx;
 	uint128_t h, g, mask;
 	uint64_t h2, g2;
 

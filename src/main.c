@@ -77,12 +77,12 @@ static int chipvpn_main(int argc, char const **argv) {
 		}
 
 		if(endpoint) {
-			LOG_ERR("only one ipc endpoint is allowed\n");
+			CHIPVPN_LOG_ERR("only one ipc endpoint is allowed\n");
 			return 1;
 		}
 
 		if(!chipvpn_parse_endpoint(argv[i], &address)) {
-			LOG_ERR("invalid ipc endpoint %s, expected tcp://a.b.c.d:port\n", argv[i]);
+			CHIPVPN_LOG_ERR("invalid ipc endpoint %s, expected tcp://a.b.c.d:port\n", argv[i]);
 			return 1;
 		}
 
@@ -95,14 +95,14 @@ static int chipvpn_main(int argc, char const **argv) {
 
 	if(!chipvpn_init(&vpn, endpoint)) {
 		chipvpn_log_tty_unlock();
-		LOG_ERR("unable to initialise chipvpn\n");
+		CHIPVPN_LOG_ERR("unable to initialise chipvpn\n");
 		return 1;
 	}
 
 	for(int i = 1; i < argc; i++) {
 		if(!chipvpn_is_endpoint(argv[i]) && !chipvpn_load_config(&vpn, argv[i])) {
 			chipvpn_log_tty_unlock();
-			LOG_ERR("unable to load config %s\n", argv[i]);
+			CHIPVPN_LOG_ERR("unable to load config %s\n", argv[i]);
 			chipvpn_cleanup(&vpn);
 			return 1;
 		}
@@ -116,11 +116,11 @@ static int chipvpn_main(int argc, char const **argv) {
 	}
 
 	chipvpn_log_tty_unlock();
-	LOG_INFO("interrupt received\n");
+	CHIPVPN_LOG_INFO("interrupt received\n");
 
 	chipvpn_cleanup(&vpn);
 
-	LOG_INFO("exiting...\n");
+	CHIPVPN_LOG_INFO("exiting...\n");
 
 	return 0;
 }
@@ -135,11 +135,11 @@ int main(int argc, char const **argv) {
 	printf(" ╚═════╝╚═╝  ╚═╝╚═╝╚═╝       ╚═══╝  ╚═╝     ╚═╝  ╚═══╝\n");
 	printf("\n");
 
-	LOG_INFO("chipvpn v%" PRIu64 "\n", CHIPVPN_VERSION);
-	LOG_INFO("compiled on %s %s\n", __DATE__, __TIME__);
+	CHIPVPN_LOG_INFO("chipvpn v%" PRIu64 "\n", CHIPVPN_VERSION);
+	CHIPVPN_LOG_INFO("compiled on %s %s\n", __DATE__, __TIME__);
 
 	if(!(argc > 1 && argv[1] != NULL)) {
-		LOG_ERR("usage: chipvpn [config ...] [tcp://a.b.c.d:port], at least one is required\n");
+		CHIPVPN_LOG_ERR("usage: chipvpn [config ...] [tcp://a.b.c.d:port], at least one is required\n");
 		exit(1);
 	}
 

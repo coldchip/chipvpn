@@ -164,7 +164,7 @@ void chipvpn_chacha20_xcrypt(chipvpn_chacha20_t *ctx, uint8_t *bytes, size_t siz
 
 	/* finish the block that the previous call started */
 	if(offset != 0) {
-		size_t chunk = MIN(64 - offset, size);
+		size_t chunk = CHIPVPN_MIN(64 - offset, size);
 
 		for(size_t i = 0; i < chunk; i++) {
 			bytes[i] ^= ctx->keystream[offset + i];

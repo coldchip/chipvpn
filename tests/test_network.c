@@ -217,7 +217,7 @@ static void test_timer_heap_against_a_list(void) {
 		for(int i = 0; i < 300; i++) {
 			if(items[i].in) {
 				in++;
-				earliest = MIN(earliest, items[i].node.at);
+				earliest = CHIPVPN_MIN(earliest, items[i].node.at);
 			}
 		}
 

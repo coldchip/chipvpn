@@ -104,7 +104,7 @@ bool chipvpn_trie_insert(chipvpn_trie_t *trie, chipvpn_address_t *network, void 
 	chipvpn_trie_node_t *top = leaf;
 
 	if(node) {
-		uint8_t split = MIN(chipvpn_trie_common(node->key, key), prefix);
+		uint8_t split = CHIPVPN_MIN(chipvpn_trie_common(node->key, key), prefix);
 
 		if(split == prefix) {
 			/* node is inside the new network, so it goes below it */

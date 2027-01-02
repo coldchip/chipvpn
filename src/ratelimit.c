@@ -52,7 +52,7 @@ static chipvpn_ratelimit_entry_t *chipvpn_ratelimit_set(chipvpn_ratelimit_t *rat
 static uint64_t chipvpn_ratelimit_refill(chipvpn_ratelimit_entry_t *entry, uint64_t now) {
 	uint64_t new_tokens = (now - entry->last_update) / CHIPVPN_RATELIMIT_REFILL_MS;
 
-	entry->tokens       = MIN(entry->tokens + new_tokens, CHIPVPN_RATELIMIT_MAX_TOKENS);
+	entry->tokens       = CHIPVPN_MIN(entry->tokens + new_tokens, CHIPVPN_RATELIMIT_MAX_TOKENS);
 	entry->last_update += new_tokens * CHIPVPN_RATELIMIT_REFILL_MS;
 
 	/* time spent with a full bucket earns nothing, so the next token is a full interval away */

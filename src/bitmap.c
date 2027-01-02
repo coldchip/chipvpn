@@ -28,7 +28,7 @@ bool chipvpn_bitmap_validate(chipvpn_bitmap_t *window, uint64_t counter) {
 
 	if(counter > window->counter) {
 		uint64_t index_cur = window->counter >> LOG2_64;
-		uint64_t top = MIN(index - index_cur, COUNTER_BITS_TOTAL / U64_SIZE);
+		uint64_t top = CHIPVPN_MIN(index - index_cur, COUNTER_BITS_TOTAL / U64_SIZE);
 
 		for(uint64_t i = 1; i <= top; ++i) {
 			window->bitmap[(i + index_cur) & ((COUNTER_BITS_TOTAL / U64_SIZE) - 1)] = 0;

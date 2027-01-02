@@ -115,7 +115,7 @@ void *chipvpn_timer_due(chipvpn_timer_t *timer, uint64_t now) {
 	return timer->nodes[0]->value;
 }
 
-/* the tick of the earliest timer, TIMER_NEVER when the heap is empty */
+/* the tick of the earliest timer, CHIPVPN_TIMER_NEVER when the heap is empty */
 uint64_t chipvpn_timer_next(chipvpn_timer_t *timer) {
-	return timer->size > 0 ? timer->nodes[0]->at : TIMER_NEVER;
+	return timer->size > 0 ? timer->nodes[0]->at : CHIPVPN_TIMER_NEVER;
 }

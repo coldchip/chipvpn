@@ -10,12 +10,12 @@ extern "C"
 #include <stddef.h>
 
 enum {
-	CHIPVPN_LOG_NONE  = 0,
-	CHIPVPN_LOG_FATAL = 1,
-	CHIPVPN_LOG_ERROR = 2,
-	CHIPVPN_LOG_WARN  = 3,
-	CHIPVPN_LOG_INFO  = 4,
-	CHIPVPN_LOG_DEBUG = 5
+	CHIPVPN_LOG_LEVEL_NONE  = 0,
+	CHIPVPN_LOG_LEVEL_FATAL = 1,
+	CHIPVPN_LOG_LEVEL_ERROR = 2,
+	CHIPVPN_LOG_LEVEL_WARN  = 3,
+	CHIPVPN_LOG_LEVEL_INFO  = 4,
+	CHIPVPN_LOG_LEVEL_DEBUG = 5
 };
 
 typedef void (*chipvpn_log_cb_t)(int level, const char *msg, size_t len, void *userdata);
@@ -23,7 +23,7 @@ typedef void (*chipvpn_log_cb_t)(int level, const char *msg, size_t len, void *u
 extern int chipvpn_log_current_level;
 
 #ifndef CHIPVPN_LOG_MAX_LEVEL
-#define CHIPVPN_LOG_MAX_LEVEL CHIPVPN_LOG_DEBUG
+#define CHIPVPN_LOG_MAX_LEVEL CHIPVPN_LOG_LEVEL_DEBUG
 #endif
 
 void chipvpn_log_set_level(int level);
@@ -50,11 +50,11 @@ void chipvpn_log_write(int level, const char *fmt, ...)
 		}                                                                \
 	} while (0)
 
-#define LOG_FATAL(...) CHIPVPN_LOG(CHIPVPN_LOG_FATAL, __VA_ARGS__)
-#define LOG_ERR(...)   CHIPVPN_LOG(CHIPVPN_LOG_ERROR, __VA_ARGS__)
-#define LOG_WARN(...)  CHIPVPN_LOG(CHIPVPN_LOG_WARN,  __VA_ARGS__)
-#define LOG_INFO(...)  CHIPVPN_LOG(CHIPVPN_LOG_INFO,  __VA_ARGS__)
-#define LOG_DEBUG(...) CHIPVPN_LOG(CHIPVPN_LOG_DEBUG, __VA_ARGS__)
+#define CHIPVPN_LOG_FATAL(...) CHIPVPN_LOG(CHIPVPN_LOG_LEVEL_FATAL, __VA_ARGS__)
+#define CHIPVPN_LOG_ERR(...)   CHIPVPN_LOG(CHIPVPN_LOG_LEVEL_ERROR, __VA_ARGS__)
+#define CHIPVPN_LOG_WARN(...)  CHIPVPN_LOG(CHIPVPN_LOG_LEVEL_WARN,  __VA_ARGS__)
+#define CHIPVPN_LOG_INFO(...)  CHIPVPN_LOG(CHIPVPN_LOG_LEVEL_INFO,  __VA_ARGS__)
+#define CHIPVPN_LOG_DEBUG(...) CHIPVPN_LOG(CHIPVPN_LOG_LEVEL_DEBUG, __VA_ARGS__)
 
 #ifdef __cplusplus
 }

@@ -184,7 +184,7 @@ void chipvpn_udp_preselect(chipvpn_udp_t *udp, fd_set *rdset, fd_set *wdset, int
 	if(chipvpn_queue_push_acquire(&udp->rx_queue)) FD_SET(udp->fd, rdset); else FD_CLR(udp->fd, rdset);
 	if(chipvpn_queue_pop_acquire(&udp->tx_queue))  FD_SET(udp->fd, wdset); else FD_CLR(udp->fd, wdset);
 
-	*max = MAX(*max, udp->fd);
+	*max = CHIPVPN_MAX(*max, udp->fd);
 }
 
 void chipvpn_udp_postselect(chipvpn_udp_t *udp, fd_set *rdset, fd_set *wdset) {

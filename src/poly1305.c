@@ -11,7 +11,7 @@
 
 
 void chipvpn_poly1305_update(chipvpn_poly1305_t *ctx, const uint8_t *m, size_t bytes) {
-	poly1305_state_internal_t *st = (poly1305_state_internal_t *)ctx;
+	chipvpn_poly1305_state_t *st = (chipvpn_poly1305_state_t *)ctx;
 	size_t i;
 
 	/* handle leftover */

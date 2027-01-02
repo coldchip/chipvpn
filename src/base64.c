@@ -63,7 +63,7 @@ bool chipvpn_base64_encode(char *out, size_t out_size, const uint8_t *in, size_t
 
 	/* three bytes into four characters, the last group padded with = */
 	for(size_t i = 0; i < size; i += 3, out += 4) {
-		size_t   bytes = MIN(size - i, 3U);
+		size_t   bytes = CHIPVPN_MIN(size - i, 3U);
 		uint32_t group = (uint32_t)in[i] << 16;
 
 		if(bytes > 1) {
@@ -92,7 +92,7 @@ static uint32_t chipvpn_base64_walk(uint8_t *out, size_t size, const char *in) {
 	uint32_t wrong = 0U;
 
 	for(size_t i = 0; i < size; i += 3, in += 4) {
-		size_t bytes = MIN(size - i, 3U);
+		size_t bytes = CHIPVPN_MIN(size - i, 3U);
 
 		/* past the last byte, a group is padded */
 		uint32_t a = chipvpn_base64_bits((uint8_t)in[0]);

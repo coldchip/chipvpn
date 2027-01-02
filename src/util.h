@@ -17,15 +17,10 @@ extern "C"
 #define CHIPVPN_NATIVE_BE 1
 #endif
 
-#define SECURE32 __attribute__((cleanup(chipvpn_wipe_mem_32)))
+#define CHIPVPN_SECURE32 __attribute__((cleanup(chipvpn_wipe_mem_32)))
 
-#define MIN(x, y) (((x) < (y)) ? (x) : (y))
-#define MAX(x, y) (((x) > (y)) ? (x) : (y))
-
-#define GT(test, a) (test > a)
-#define LT(test, a) (test < a)
-#define GTEQ(test, a) (test >= a)
-#define LTEQ(test, a) (test <= a)
+#define CHIPVPN_MIN(x, y) (((x) < (y)) ? (x) : (y))
+#define CHIPVPN_MAX(x, y) (((x) > (y)) ? (x) : (y))
 
 #define TAI64N_SIZE 12U
 

@@ -75,7 +75,7 @@ size_t chipvpn_queue_push_vector(chipvpn_queue_t *queue, chipvpn_queue_vector_t 
 
 	size_t w = 0;
 	for(size_t i = 0; i < size; i++) {
-		size_t chunk_size = MIN(vector[i].size, sizeof(entry->buffer) - w);
+		size_t chunk_size = CHIPVPN_MIN(vector[i].size, sizeof(entry->buffer) - w);
 		memcpy(entry->buffer + w, vector[i].data, chunk_size);
 		w += chunk_size;
 	}
@@ -99,7 +99,7 @@ size_t chipvpn_queue_pop_vector(chipvpn_queue_t *queue, chipvpn_queue_vector_t *
 
 	size_t r = 0;
 	for(size_t i = 0; i < size; i++) {
-		size_t chunk_size = MIN(vector[i].size, entry->size - r);
+		size_t chunk_size = CHIPVPN_MIN(vector[i].size, entry->size - r);
 		memcpy(vector[i].data, entry->buffer + r, chunk_size);
 		r += chunk_size;
 	}

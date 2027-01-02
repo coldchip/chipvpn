@@ -20,7 +20,7 @@ chipvpn_peer_t *chipvpn_peer_create(void) {
 
 	chipvpn_secure_zero(peer, sizeof(*peer));
 
-	peer->type = PEER_PERMANENT;
+	peer->type = CHIPVPN_PEER_PERMANENT;
 
 	return peer;
 }
@@ -41,9 +41,9 @@ bool chipvpn_peer_send_auth(chipvpn_peer_t *peer, chipvpn_device_t *device, chip
 	/* update timers and clear pending passive keepalive */
 	peer->last_transmission = chipvpn_get_tick();
 	peer->last_initiation   = chipvpn_get_tick();
-	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_RX);
+	chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_RX);
 
-	LOG_DEBUG("%p says: keying to [%s]:%u\n", peer, chipvpn_address_to_char(address), address->port);
+	CHIPVPN_LOG_DEBUG("%p says: keying to [%s]:%u\n", peer, chipvpn_address_to_char(address), address->port);
 
 	return chipvpn_queue_push(&udp->tx_queue, &packet, sizeof(packet), address) > 0;
 }
@@ -63,9 +63,9 @@ bool chipvpn_peer_send_auth_reply(chipvpn_peer_t *peer, chipvpn_device_t *device
 
 	/* update timers and clear pending passive keepalive */
 	peer->last_transmission = chipvpn_get_tick();
-	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_RX);
+	chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_RX);
 
-	LOG_DEBUG("%p says: replying auth to [%s]:%u\n", peer, chipvpn_address_to_char(address), address->port);
+	CHIPVPN_LOG_DEBUG("%p says: replying auth to [%s]:%u\n", peer, chipvpn_address_to_char(address), address->port);
 
 	return chipvpn_queue_push(&udp->tx_queue, &packet, sizeof(packet), address) > 0;
 }
@@ -100,8 +100,8 @@ bool chipvpn_peer_send_keepalive(chipvpn_peer_t *peer, chipvpn_udp_t *udp) {
 		return false;
 	}
 
-	/* disarm PEER_ACK_OWE_RX because we sent a keepalive */
-	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_RX);
+	/* disarm CHIPVPN_PEER_ACK_OWE_RX because we sent a keepalive */
+	chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_RX);
 
 	/* any outbound packet is considered sending a keepalive packet */
 	peer->last_transmission = chipvpn_get_tick();
@@ -133,14 +133,14 @@ bool chipvpn_peer_complete_handshake(chipvpn_peer_t *peer, chipvpn_device_t *dev
 
 	chipvpn_noise_keyring_derive(&peer->keyring, &peer->handshake, initiator);
 	peer->address = *address;
-	chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_TX);
+	chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_TX);
 
 	if(initiator) {
 		chipvpn_noise_keyring_promote(&peer->keyring);
 		chipvpn_peer_send_keepalive(peer, udp);
 	}
 
-	LOG_DEBUG("%p says: peer connected from [%s]:%u\n", peer, chipvpn_address_to_char(&peer->address), peer->address.port);
+	CHIPVPN_LOG_DEBUG("%p says: peer connected from [%s]:%u\n", peer, chipvpn_address_to_char(&peer->address), peer->address.port);
 
 	return true;
 }
@@ -194,7 +194,7 @@ bool chipvpn_peer_ack_clear(chipvpn_peer_t *peer, int state) {
 		return false;
 	}
 
-	peer->ack_state = PEER_ACK_IDLE;
+	peer->ack_state = CHIPVPN_PEER_ACK_IDLE;
 	peer->last_ack  = 0ULL;
 	return true;
 }
@@ -228,7 +228,7 @@ uint64_t chipvpn_peer_rekey_at(chipvpn_peer_t *peer) {
 	uint64_t renew   = chipvpn_timer_event_when(curr->initiator, chipvpn_noise_session_next_stale(curr));
 	uint64_t connect = chipvpn_timer_event_when(chipvpn_peer_has_endpoint(peer), chipvpn_noise_session_next_inactive(curr));
 	uint64_t owe_tx  = chipvpn_timer_event_when(
-		peer->ack_state == PEER_ACK_OWE_TX && chipvpn_peer_has_session(peer),
+		peer->ack_state == CHIPVPN_PEER_ACK_OWE_TX && chipvpn_peer_has_session(peer),
 		chipvpn_peer_next_overdue_tx(peer)
 	);
 
@@ -238,24 +238,24 @@ uint64_t chipvpn_peer_rekey_at(chipvpn_peer_t *peer) {
 
 uint64_t chipvpn_peer_keepalive_at(chipvpn_peer_t *peer) {
 	if(!chipvpn_peer_has_session(peer)) {
-		return TIMER_NEVER;
+		return CHIPVPN_TIMER_NEVER;
 	}
 
 	uint64_t persistent = chipvpn_timer_event_when(peer->config.keepalive > 0U, chipvpn_peer_next_keepalive(peer));
-	uint64_t owe_rx     = chipvpn_timer_event_when(peer->ack_state == PEER_ACK_OWE_RX, chipvpn_peer_next_overdue_rx(peer));
+	uint64_t owe_rx     = chipvpn_timer_event_when(peer->ack_state == CHIPVPN_PEER_ACK_OWE_RX, chipvpn_peer_next_overdue_rx(peer));
 
 	return chipvpn_timer_event_or(persistent, owe_rx);
 }
 
 uint64_t chipvpn_peer_confirm_at(chipvpn_peer_t *peer) {
 	return chipvpn_timer_event_when(
-		peer->type == PEER_EPHEMERAL && chipvpn_peer_has_session(peer),
+		peer->type == CHIPVPN_PEER_EPHEMERAL && chipvpn_peer_has_session(peer),
 		chipvpn_peer_next_ipc_confirm(peer)
 	);
 }
 
 uint64_t chipvpn_peer_expire_at(chipvpn_peer_t *peer) {
-	return chipvpn_timer_event_when(peer->type == PEER_EPHEMERAL, chipvpn_peer_next_ipc_expiry(peer));
+	return chipvpn_timer_event_when(peer->type == CHIPVPN_PEER_EPHEMERAL, chipvpn_peer_next_ipc_expiry(peer));
 }
 
 uint64_t chipvpn_peer_next_event(chipvpn_peer_t *peer) {

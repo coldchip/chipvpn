@@ -77,7 +77,7 @@ typedef struct {
 	bool     endpoint;           /* the peer has an endpoint to send initiations to */
 	bool     ephemeral;          /* added, confirmed and expired over the ipc */
 	uint32_t keepalive;          /* the persistent keepalive, 0 for none */
-	int      ack;                /* PEER_ACK_IDLE, or the answer owed since last_ack */
+	int      ack;                /* CHIPVPN_PEER_ACK_IDLE, or the answer owed since last_ack */
 	uint64_t last_ack;
 	uint64_t created[3];         /* when the previous, current and next session were created, 0 for none */
 	uint64_t last_initiation;    /* the last handshake initiation sent */
@@ -106,7 +106,7 @@ static bool model_fresh(uint64_t created, uint64_t now) {
 
 /* a handshake initiation is due */
 static uint64_t model_rekey_at(const model_t *m, uint64_t now) {
-	uint64_t due = TIMER_NEVER;
+	uint64_t due = CHIPVPN_TIMER_NEVER;
 
 	/* REKEY_AFTER_TIME after the initiator created the current session */
 	if(m->initiator) {
@@ -119,21 +119,21 @@ static uint64_t model_rekey_at(const model_t *m, uint64_t now) {
 	}
 
 	/* when data went out in the session and nothing came back for KEEPALIVE_TIMEOUT + REKEY_TIMEOUT */
-	if(m->ack == PEER_ACK_OWE_TX && model_active(m->created[CURR], now)) {
+	if(m->ack == CHIPVPN_PEER_ACK_OWE_TX && model_active(m->created[CURR], now)) {
 		due = model_min(due, m->last_ack + KEEPALIVE_TIMEOUT + REKEY_TIMEOUT);
 	}
 
 	/* but never within REKEY_TIMEOUT of the last initiation */
-	return due == TIMER_NEVER ? TIMER_NEVER : model_max(due, m->last_initiation + REKEY_TIMEOUT);
+	return due == CHIPVPN_TIMER_NEVER ? CHIPVPN_TIMER_NEVER : model_max(due, m->last_initiation + REKEY_TIMEOUT);
 }
 
 /* a keepalive is due, only ever in a session it can be sent in */
 static uint64_t model_keepalive_at(const model_t *m, uint64_t now) {
 	if(!model_active(m->created[CURR], now)) {
-		return TIMER_NEVER;
+		return CHIPVPN_TIMER_NEVER;
 	}
 
-	uint64_t due = TIMER_NEVER;
+	uint64_t due = CHIPVPN_TIMER_NEVER;
 
 	/* persistent: nothing was sent for the configured interval */
 	if(m->keepalive > 0U) {
@@ -141,7 +141,7 @@ static uint64_t model_keepalive_at(const model_t *m, uint64_t now) {
 	}
 
 	/* passive: data came in and nothing went back for KEEPALIVE_TIMEOUT */
-	if(m->ack == PEER_ACK_OWE_RX) {
+	if(m->ack == CHIPVPN_PEER_ACK_OWE_RX) {
 		due = model_min(due, m->last_ack + KEEPALIVE_TIMEOUT);
 	}
 
@@ -150,17 +150,17 @@ static uint64_t model_keepalive_at(const model_t *m, uint64_t now) {
 
 /* an ephemeral peer in a session confirms itself to the ipc every IPC_INTERVAL */
 static uint64_t model_confirm_at(const model_t *m, uint64_t now) {
-	return m->ephemeral && model_active(m->created[CURR], now) ? m->last_ipc_tx + IPC_INTERVAL : TIMER_NEVER;
+	return m->ephemeral && model_active(m->created[CURR], now) ? m->last_ipc_tx + IPC_INTERVAL : CHIPVPN_TIMER_NEVER;
 }
 
 /* and is removed EPHEMERAL_EXPIRY after the ipc last confirmed it */
 static uint64_t model_expire_at(const model_t *m) {
-	return m->ephemeral ? m->last_ipc_rx + EPHEMERAL_EXPIRY : TIMER_NEVER;
+	return m->ephemeral ? m->last_ipc_rx + EPHEMERAL_EXPIRY : CHIPVPN_TIMER_NEVER;
 }
 
 /* a session's keys are erased when it runs out */
 static uint64_t model_prune_at(const model_t *m) {
-	uint64_t due = TIMER_NEVER;
+	uint64_t due = CHIPVPN_TIMER_NEVER;
 
 	for(int s = PREV; s <= NEXT; s++) {
 		if(m->created[s] != 0U) {
@@ -206,16 +206,16 @@ static model_actions_t model_service_peer(model_t *m, uint64_t now) {
 		a.initiation         = true;
 		m->last_initiation   = now;
 		m->last_transmission = now;
-		if(m->ack == PEER_ACK_OWE_RX) {
-			m->ack = PEER_ACK_IDLE;
+		if(m->ack == CHIPVPN_PEER_ACK_OWE_RX) {
+			m->ack = CHIPVPN_PEER_ACK_IDLE;
 		}
 	}
 
 	if(now >= model_keepalive_at(m, now)) {
 		a.keepalive          = true;
 		m->last_transmission = now;
-		if(m->ack == PEER_ACK_OWE_RX) {
-			m->ack = PEER_ACK_IDLE;
+		if(m->ack == CHIPVPN_PEER_ACK_OWE_RX) {
+			m->ack = CHIPVPN_PEER_ACK_IDLE;
 		}
 	}
 
@@ -250,7 +250,7 @@ static void model_put(const model_t *m, chipvpn_peer_t *peer) {
 	peer->keyring.next.last_created = m->created[NEXT];
 	peer->keyring.curr.initiator    = m->initiator;
 	peer->config.endpoint           = m->endpoint ? endpoint_address : none;
-	peer->type                      = m->ephemeral ? PEER_EPHEMERAL : PEER_PERMANENT;
+	peer->type                      = m->ephemeral ? CHIPVPN_PEER_EPHEMERAL : CHIPVPN_PEER_PERMANENT;
 	peer->config.keepalive          = m->keepalive;
 	peer->ack_state                 = m->ack;
 	peer->last_ack                  = m->last_ack;
@@ -262,7 +262,7 @@ static void model_put(const model_t *m, chipvpn_peer_t *peer) {
 
 /* a tick as now+d, now-d, 0 or never */
 static void print_tick(const char *name, uint64_t tick) {
-	if(tick == TIMER_NEVER) {
+	if(tick == CHIPVPN_TIMER_NEVER) {
 		printf(" %s=never", name);
 	} else if(tick == 0U) {
 		printf(" %s=0", name);
@@ -344,7 +344,7 @@ typedef struct {
 	uint64_t heard[4];
 } grid_t;
 
-static const int grid_acks[] = { PEER_ACK_IDLE, PEER_ACK_OWE_TX, PEER_ACK_OWE_RX };
+static const int grid_acks[] = { CHIPVPN_PEER_ACK_IDLE, CHIPVPN_PEER_ACK_OWE_TX, CHIPVPN_PEER_ACK_OWE_RX };
 
 static grid_t grid_at(uint64_t now) {
 	grid_t grid = {
@@ -529,7 +529,7 @@ static void test_sessions_run_out_and_are_erased_on_their_tick(void) {
 #define HEAP_TIMERS 5
 
 /* two ticks that can tie, and one that never comes */
-static const uint64_t heap_ticks[] = { 1U, 2U, TIMER_NEVER };
+static const uint64_t heap_ticks[] = { 1U, 2U, CHIPVPN_TIMER_NEVER };
 
 typedef struct {
 	chipvpn_timer_node_t node;
@@ -606,12 +606,12 @@ static void heap_build(chipvpn_timer_t *heap, heap_timer_t *timers, uint32_t cod
 /* the heap holds exactly the timers filed, in heap order, and hands out the earliest from its tick on */
 static void heap_check(chipvpn_timer_t *heap, heap_timer_t *timers) {
 	size_t   in       = 0;
-	uint64_t earliest = TIMER_NEVER;
+	uint64_t earliest = CHIPVPN_TIMER_NEVER;
 
 	for(int t = 0; t < HEAP_TIMERS; t++) {
 		if(timers[t].in) {
 			in++;
-			earliest = MIN(earliest, timers[t].at);
+			earliest = CHIPVPN_MIN(earliest, timers[t].at);
 			TEST_ASSERT(timers[t].node.slot >= 1U && timers[t].node.slot <= heap->size);
 			TEST_ASSERT(heap->nodes[timers[t].node.slot - 1U] == &timers[t].node);
 			TEST_ASSERT(timers[t].node.at == timers[t].at && timers[t].node.value == &timers[t]);
@@ -795,7 +795,7 @@ static void sim_add_peer(sim_t *sim, int i) {
 	uint64_t r = sim_random(sim);
 
 	if(r & 1U) {
-		peer->type = PEER_EPHEMERAL;
+		peer->type = CHIPVPN_PEER_EPHEMERAL;
 		chipvpn_device_wake_peer(&sim->device, peer);
 		m->ephemeral = true;
 	}
@@ -830,20 +830,20 @@ static void sim_event(sim_t *sim, int i, int event) {
 			m->created[NEXT]     = 0U;
 			m->initiator         = true;
 			m->last_transmission = now;
-			m->ack               = PEER_ACK_IDLE;
+			m->ack               = CHIPVPN_PEER_ACK_IDLE;
 		}
 		break;
 		case 1: {
 			/* we answered the peer's initiation: the new session is next until the peer uses it */
 			chipvpn_noise_keyring_derive(&peer->keyring, &peer->handshake, false);
 			peer->last_transmission = now;
-			chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_RX);
-			chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_TX);
+			chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_RX);
+			chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_TX);
 			chipvpn_device_wake_peer(&sim->device, peer);
 
 			m->created[NEXT]     = now;
 			m->last_transmission = now;
-			m->ack               = PEER_ACK_IDLE;
+			m->ack               = CHIPVPN_PEER_ACK_IDLE;
 		}
 		break;
 		case 2: {
@@ -864,13 +864,13 @@ static void sim_event(sim_t *sim, int i, int event) {
 		case 3: {
 			/* a packet from the tunnel goes out in the session, an answer is owed to us from now on */
 			if(session) {
-				if(chipvpn_peer_ack_arm(peer, PEER_ACK_OWE_TX)) {
+				if(chipvpn_peer_ack_arm(peer, CHIPVPN_PEER_ACK_OWE_TX)) {
 					chipvpn_device_wake_peer(&sim->device, peer);
 				}
 				peer->last_transmission = now;
 
-				if(m->ack != PEER_ACK_OWE_TX) {
-					m->ack      = PEER_ACK_OWE_TX;
+				if(m->ack != CHIPVPN_PEER_ACK_OWE_TX) {
+					m->ack      = CHIPVPN_PEER_ACK_OWE_TX;
 					m->last_ack = now;
 				}
 				m->last_transmission = now;
@@ -880,12 +880,12 @@ static void sim_event(sim_t *sim, int i, int event) {
 		case 4: {
 			/* a packet with data comes in, we owe the peer an answer from now on */
 			if(session) {
-				if(chipvpn_peer_ack_arm(peer, PEER_ACK_OWE_RX)) {
+				if(chipvpn_peer_ack_arm(peer, CHIPVPN_PEER_ACK_OWE_RX)) {
 					chipvpn_device_wake_peer(&sim->device, peer);
 				}
 
-				if(m->ack != PEER_ACK_OWE_RX) {
-					m->ack      = PEER_ACK_OWE_RX;
+				if(m->ack != CHIPVPN_PEER_ACK_OWE_RX) {
+					m->ack      = CHIPVPN_PEER_ACK_OWE_RX;
 					m->last_ack = now;
 				}
 			}
@@ -893,10 +893,10 @@ static void sim_event(sim_t *sim, int i, int event) {
 		break;
 		case 5: {
 			/* a keepalive comes in, nothing is owed to us anymore */
-			chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_TX);
+			chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_TX);
 
-			if(m->ack == PEER_ACK_OWE_TX) {
-				m->ack = PEER_ACK_IDLE;
+			if(m->ack == CHIPVPN_PEER_ACK_OWE_TX) {
+				m->ack = CHIPVPN_PEER_ACK_IDLE;
 			}
 		}
 		break;
@@ -971,9 +971,9 @@ static void test_device_fires_every_timer_on_its_tick(void) {
 			case 0:  wait = 0U; break;
 			case 1:  wait = 1U; break;
 			case 2:  wait = (r >> 32) % 3000U; break;
-			default: wait = next > mock_tick && next != TIMER_NEVER ? next - mock_tick - ((r >> 40) & 1U) : 1000U; break;
+			default: wait = next > mock_tick && next != CHIPVPN_TIMER_NEVER ? next - mock_tick - ((r >> 40) & 1U) : 1000U; break;
 		}
-		if(next != TIMER_NEVER && mock_tick + wait > next) {
+		if(next != CHIPVPN_TIMER_NEVER && mock_tick + wait > next) {
 			wait = next > mock_tick ? next - mock_tick : 0U;
 		}
 		mock_tick += wait;
@@ -982,7 +982,7 @@ static void test_device_fires_every_timer_on_its_tick(void) {
 		model_actions_t expect[SIM_PEERS];
 		for(int i = 0; i < SIM_PEERS; i++) {
 			chipvpn_peer_t *peer = sim->peer[i];
-			TEST_ASSERT(LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
+			TEST_ASSERT(CHIPVPN_LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
 			expect_model(&sim->model[i], peer);
 			expect[i] = model_service(&sim->model[i], mock_tick);
 		}
@@ -1019,8 +1019,8 @@ static void test_device_fires_every_timer_on_its_tick(void) {
 
 			chipvpn_peer_t *peer = sim->peer[i];
 			expect_model(&sim->model[i], peer);
-			TEST_ASSERT(GT(chipvpn_peer_next_event(peer), mock_tick));
-			TEST_ASSERT(GT(peer->node_timer.at, mock_tick) && LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
+			TEST_ASSERT(CHIPVPN_GT(chipvpn_peer_next_event(peer), mock_tick));
+			TEST_ASSERT(CHIPVPN_GT(peer->node_timer.at, mock_tick) && CHIPVPN_LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
 		}
 		TEST_ASSERT(confirmations == expected_confirmations);
 	}

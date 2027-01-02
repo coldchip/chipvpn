@@ -12,7 +12,7 @@ size_t chipvpn_packet_pad_ip(uint8_t *data, size_t unpadded, int mtu) {
 
 	size_t padded = ALIGN16(unpadded);
 	if(mtu > 0 && padded > (size_t)mtu) {
-		padded = MAX(unpadded, (size_t)mtu);
+		padded = CHIPVPN_MAX(unpadded, (size_t)mtu);
 	}
 
 	memset(data + unpadded, 0, padded - unpadded);

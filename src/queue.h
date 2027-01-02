@@ -3,10 +3,10 @@
 
 #include "address.h"
 
-#define QUEUE_ENTRY_SIZE 8192U
+#define CHIPVPN_QUEUE_ENTRY_SIZE 8192U
 
 typedef struct {
-	uint8_t buffer[QUEUE_ENTRY_SIZE];
+	uint8_t buffer[CHIPVPN_QUEUE_ENTRY_SIZE];
 	chipvpn_address_t address;
 	uint16_t size;
 } chipvpn_queue_entry_t;

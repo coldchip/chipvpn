@@ -24,15 +24,6 @@ typedef struct chipvpn_peer_t   chipvpn_peer_t;
 #define CHIPVPN_COOKIE_MAX_AGE   120000ULL
 #define CHIPVPN_COOKIE_LATENCY   5000ULL
 
-/* cookie timer logic */
-#define COOKIE_NEXT_STALE(cookie) ((cookie)->last_created + CHIPVPN_COOKIE_MAX_AGE - CHIPVPN_COOKIE_LATENCY)
-
-/* cookie predicate */
-#define COOKIE_FRESH(cookie) ( \
-	GTEQ(chipvpn_get_tick(), (cookie)->last_created) && \
-	LT(chipvpn_get_tick(), COOKIE_NEXT_STALE(cookie)) \
-)
-
 enum {
 	CHIPVPN_COOKIE_OK = 0,
 	CHIPVPN_COOKIE_REQUIRED,
@@ -72,6 +63,9 @@ int            chipvpn_cookie_validate_packet(chipvpn_device_t *device, const vo
 
 int            chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *packet, uint32_t index, const uint8_t *mac1, chipvpn_address_t *address);
 int            chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_cookie_t *packet);
+
+uint64_t       chipvpn_cookie_next_stale(chipvpn_cookie_t *cookie);
+bool           chipvpn_cookie_fresh(chipvpn_cookie_t *cookie);
 
 #ifdef __cplusplus
 }

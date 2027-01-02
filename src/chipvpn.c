@@ -21,19 +21,19 @@ bool chipvpn_init(chipvpn_t *vpn, chipvpn_address_t *endpoint) {
 	chipvpn_update_tick();
 	/* init vpn device */
 	if(!chipvpn_device_init(&vpn->device)) {
-		LOG_ERR("failed to initialize chipvpn tun device\n");
+		CHIPVPN_LOG_ERR("failed to initialize chipvpn tun device\n");
 		return false;
 	}
 
 	/* init vpn socket */
 	if(!chipvpn_udp_init(&vpn->udp)) {
-		LOG_ERR("failed to initialize chipvpn udp socket\n");
+		CHIPVPN_LOG_ERR("failed to initialize chipvpn udp socket\n");
 		return false;
 	}
 
 	/* init control socket */
 	if(!chipvpn_ipc_init(&vpn->ipc, endpoint)) {
-		LOG_ERR("failed to initialize chipvpn ipc socket\n");
+		CHIPVPN_LOG_ERR("failed to initialize chipvpn ipc socket\n");
 		return false;
 	}
 
@@ -44,11 +44,11 @@ uint64_t chipvpn_timeout(chipvpn_t *vpn, uint64_t max) {
 	uint64_t now  = chipvpn_update_tick();
 	uint64_t next = chipvpn_timer_next(&vpn->device.peers_timer);
 
-	if(LTEQ(next, now)) {
+	if(next <= now) {
 		return chipvpn_queue_push_acquire(&vpn->udp.tx_queue) ? 0ULL : max;
 	}
 
-	return MIN(next - now, max);
+	return CHIPVPN_MIN(next - now, max);
 }
 
 void chipvpn_poll(chipvpn_t *vpn, uint64_t timeout) {
@@ -181,7 +181,7 @@ static void chipvpn_handle_cookie(chipvpn_t *vpn, uint8_t *buffer, size_t size) 
 		return;
 	}
 
-	LOG_DEBUG("%p says: peer is overloaded, received cookie\n", peer);
+	CHIPVPN_LOG_DEBUG("%p says: peer is overloaded, received cookie\n", peer);
 }
 
 /* encrypted data or keepalive from a peer */
@@ -237,13 +237,13 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 
 	/* keepalive packet, update timers */
 	if(payload_size == 0) {
-		/* disarm PEER_ACK_OWE_TX because we received a keepalive */
-		chipvpn_peer_ack_clear(peer, PEER_ACK_OWE_TX);
+		/* disarm CHIPVPN_PEER_ACK_OWE_TX because we received a keepalive */
+		chipvpn_peer_ack_clear(peer, CHIPVPN_PEER_ACK_OWE_TX);
 		return;
 	}
 
 	/* we owe remote a keepalive packet */
-	if(chipvpn_peer_ack_arm(peer, PEER_ACK_OWE_RX)) {
+	if(chipvpn_peer_ack_arm(peer, CHIPVPN_PEER_ACK_OWE_RX)) {
 		chipvpn_device_wake_peer(&vpn->device, peer);
 	}
 
@@ -279,7 +279,7 @@ static void chipvpn_handle_data(chipvpn_t *vpn, uint8_t *buffer, size_t size, ch
 /* socket => tunnel */
 static void chipvpn_service_udp(chipvpn_t *vpn) {
 	while(chipvpn_queue_pop_acquire(&vpn->udp.rx_queue) && chipvpn_queue_push_acquire(&vpn->device.tx_queue)) {
-		uint8_t buffer[QUEUE_ENTRY_SIZE];
+		uint8_t buffer[CHIPVPN_QUEUE_ENTRY_SIZE];
 		chipvpn_address_t address;
 
 		size_t r = chipvpn_queue_pop(&vpn->udp.rx_queue, buffer, sizeof(buffer), &address);
@@ -299,7 +299,7 @@ static void chipvpn_service_udp(chipvpn_t *vpn) {
 /* tunnel => socket */
 static void chipvpn_service_device(chipvpn_t *vpn) {
 	while(chipvpn_queue_pop_acquire(&vpn->device.rx_queue) && chipvpn_queue_push_acquire(&vpn->udp.tx_queue)) {
-		uint8_t buffer[QUEUE_ENTRY_SIZE];
+		uint8_t buffer[CHIPVPN_QUEUE_ENTRY_SIZE];
 
 		size_t r = chipvpn_queue_pop(&vpn->device.rx_queue, buffer, sizeof(buffer), NULL);
 		if(r == 0) {
@@ -331,7 +331,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		}
 
 		/* the tag goes after the data in buffer, and header, data and tag have to fit one udp queue entry */
-		if(sizeof(chipvpn_packet_data_t) + CHACHA20_POLY1305_ENC_LEN(padded) > QUEUE_ENTRY_SIZE) {
+		if(sizeof(chipvpn_packet_data_t) + CHACHA20_POLY1305_ENC_LEN(padded) > CHIPVPN_QUEUE_ENTRY_SIZE) {
 			continue;
 		}
 
@@ -359,7 +359,7 @@ static void chipvpn_service_device(chipvpn_t *vpn) {
 		}
 
 		/* remote peer owe us a keepalive or a packet */
-		if(chipvpn_peer_ack_arm(peer, PEER_ACK_OWE_TX)) {
+		if(chipvpn_peer_ack_arm(peer, CHIPVPN_PEER_ACK_OWE_TX)) {
 			chipvpn_device_wake_peer(&vpn->device, peer);
 		}
 

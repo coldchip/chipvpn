@@ -23,7 +23,7 @@
 #define ANSI_BMAG        "\x1b[1;35m"
 #define ANSI_YELLOW      "\x1b[33m"
 
-int chipvpn_log_current_level = CHIPVPN_LOG_INFO;
+int chipvpn_log_current_level = CHIPVPN_LOG_LEVEL_INFO;
 
 static struct {
 	int fd;
@@ -53,21 +53,21 @@ static struct {
 };
 
 static const char *const g_level_tags[] = {
-	[CHIPVPN_LOG_NONE]  = "",
-	[CHIPVPN_LOG_FATAL] = "FATAL",
-	[CHIPVPN_LOG_ERROR] = "ERROR",
-	[CHIPVPN_LOG_WARN]  = "WARN",
-	[CHIPVPN_LOG_INFO]  = "INFO",
-	[CHIPVPN_LOG_DEBUG] = "DEBUG"
+	[CHIPVPN_LOG_LEVEL_NONE]  = "",
+	[CHIPVPN_LOG_LEVEL_FATAL] = "FATAL",
+	[CHIPVPN_LOG_LEVEL_ERROR] = "ERROR",
+	[CHIPVPN_LOG_LEVEL_WARN]  = "WARN",
+	[CHIPVPN_LOG_LEVEL_INFO]  = "INFO",
+	[CHIPVPN_LOG_LEVEL_DEBUG] = "DEBUG"
 };
 
 static const char *const g_level_colors[] = {
-	[CHIPVPN_LOG_NONE]  = "",
-	[CHIPVPN_LOG_FATAL] = ANSI_BG_RED,
-	[CHIPVPN_LOG_ERROR] = ANSI_BRED,
-	[CHIPVPN_LOG_WARN]  = ANSI_YELLOW,
-	[CHIPVPN_LOG_INFO]  = ANSI_BCYN,
-	[CHIPVPN_LOG_DEBUG] = ANSI_BMAG
+	[CHIPVPN_LOG_LEVEL_NONE]  = "",
+	[CHIPVPN_LOG_LEVEL_FATAL] = ANSI_BG_RED,
+	[CHIPVPN_LOG_LEVEL_ERROR] = ANSI_BRED,
+	[CHIPVPN_LOG_LEVEL_WARN]  = ANSI_YELLOW,
+	[CHIPVPN_LOG_LEVEL_INFO]  = ANSI_BCYN,
+	[CHIPVPN_LOG_LEVEL_DEBUG] = ANSI_BMAG
 };
 
 static bool chipvpn_log_is_tty(void) {
@@ -291,14 +291,14 @@ void chipvpn_log_write(int level, const char *fmt, ...) {
 	const bool is_tty = chipvpn_log_is_tty();
 	const bool use_color = chipvpn_log_should_color();
 	const bool color_body = use_color &&
-		(level == CHIPVPN_LOG_FATAL || level == CHIPVPN_LOG_ERROR || level == CHIPVPN_LOG_WARN);
+		(level == CHIPVPN_LOG_LEVEL_FATAL || level == CHIPVPN_LOG_LEVEL_ERROR || level == CHIPVPN_LOG_LEVEL_WARN);
 
 	const char *suffix = color_body ? (ANSI_RESET "\n") : "\n";
 	const size_t suffix_len = color_body ? (sizeof(ANSI_RESET "\n") - 1) : 1;
 	const size_t max_text = sizeof(buf) - suffix_len - 1; /* room for suffix + '\0' */
 	size_t pos = 0;
 
-	const bool valid_lvl = (level >= CHIPVPN_LOG_FATAL && level <= CHIPVPN_LOG_DEBUG);
+	const bool valid_lvl = (level >= CHIPVPN_LOG_LEVEL_FATAL && level <= CHIPVPN_LOG_LEVEL_DEBUG);
 	const char *tag = valid_lvl ? g_level_tags[level] : "LOG";
 	const uint64_t ts = chipvpn_get_realtime() / 1000ULL;
 
@@ -306,11 +306,11 @@ void chipvpn_log_write(int level, const char *fmt, ...) {
 	if(use_color) {
 		const char *tag_color = valid_lvl ? g_level_colors[level] : "";
 		const char *body_color = "";
-		if(level == CHIPVPN_LOG_FATAL) {
+		if(level == CHIPVPN_LOG_LEVEL_FATAL) {
 			body_color = ANSI_BRED;
-		} else if(level == CHIPVPN_LOG_ERROR) {
+		} else if(level == CHIPVPN_LOG_LEVEL_ERROR) {
 			body_color = ANSI_RED;
-		} else if(level == CHIPVPN_LOG_WARN) {
+		} else if(level == CHIPVPN_LOG_LEVEL_WARN) {
 			body_color = ANSI_YELLOW;
 		}
 		n = snprintf(buf, max_text + 1, ANSI_DIM "[%" PRIu64 "]" ANSI_RESET " %s[%s]" ANSI_RESET " %s", ts, tag_color, tag, body_color);

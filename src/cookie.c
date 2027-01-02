@@ -16,7 +16,7 @@ static uint64_t chipvpn_overload_last       = 0ULL;
 
 bool chipvpn_cookie_count_handshake(void) {
 	/* count how many handshakes in 1 second windows */
-	if(GTEQ(chipvpn_get_tick(), chipvpn_overload_window + 1000ULL)) {
+	if(chipvpn_get_tick() >= chipvpn_overload_window + 1000ULL) {
 		chipvpn_overload_window     = chipvpn_get_tick();
 		chipvpn_overload_handshakes = 0U;
 	}
@@ -27,14 +27,14 @@ bool chipvpn_cookie_count_handshake(void) {
 	}
 
 	/* stay overloaded until the rate has been normal for CHIPVPN_OVERLOAD_TIMEOUT */
-	return LT(chipvpn_get_tick(), chipvpn_overload_last + CHIPVPN_OVERLOAD_TIMEOUT);
+	return chipvpn_get_tick() < chipvpn_overload_last + CHIPVPN_OVERLOAD_TIMEOUT;
 }
 
 bool chipvpn_cookie_compute(chipvpn_device_t *device, uint8_t *cookie, chipvpn_address_t *address) {
 	chipvpn_blake2s_t ctx;
 
 	/* rotate secret every CHIPVPN_COOKIE_MAX_AGE, so old cookies stop working */
-	if(GTEQ(chipvpn_get_tick(), device->cookie.last_created + CHIPVPN_COOKIE_MAX_AGE)) {
+	if(chipvpn_get_tick() >= device->cookie.last_created + CHIPVPN_COOKIE_MAX_AGE) {
 		if(!chipvpn_secure_random(device->cookie.secret, sizeof(device->cookie.secret))) {
 			return false;
 		}
@@ -124,7 +124,7 @@ void chipvpn_cookie_add_macs(chipvpn_peer_t *peer, void *packet, size_t size) {
 	uint8_t *mac2 = (uint8_t*)packet + size - BLAKE2S_MAC_SIZE;
 
 	/* get the cookie (if exists) */
-	const uint8_t *cookie = COOKIE_FRESH(&peer->cookie) ? peer->cookie.value : NULL;
+	const uint8_t *cookie = chipvpn_cookie_fresh(&peer->cookie) ? peer->cookie.value : NULL;
 
 	/* mac1 & mac2, mac2 only if we hold a fresh cookie from the peer */
 	chipvpn_cookie_compute_mac1(packet, size - 2 * BLAKE2S_MAC_SIZE, mac1, peer->config.static_public);
@@ -162,7 +162,7 @@ int chipvpn_cookie_validate_packet(chipvpn_device_t *device, const void *packet,
 }
 
 int chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *packet, uint32_t index, const uint8_t *mac1, chipvpn_address_t *address) {
-	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 
 	chipvpn_secure_zero(packet, sizeof(*packet));
 	packet->type           = CHIPVPN_PACKET_COOKIE;
@@ -187,7 +187,7 @@ int chipvpn_cookie_produce(chipvpn_device_t *device, chipvpn_packet_cookie_t *pa
 }
 
 int chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_cookie_t *packet) {
-	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 	uint8_t cookie[CHIPVPN_COOKIE_SIZE];
 
 	uint32_t index = le32toh(packet->receiver_index);
@@ -221,4 +221,14 @@ int chipvpn_cookie_consume(chipvpn_device_t *device, chipvpn_peer_t **peer_out, 
 	}
 
 	return CHIPVPN_COOKIE_OK;
+}
+
+/* cookie timers */
+uint64_t chipvpn_cookie_next_stale(chipvpn_cookie_t *cookie) {
+	return cookie->last_created + CHIPVPN_COOKIE_MAX_AGE - CHIPVPN_COOKIE_LATENCY;
+}
+
+bool chipvpn_cookie_fresh(chipvpn_cookie_t *cookie) {
+	uint64_t now = chipvpn_get_tick();
+	return (now >= (cookie)->last_created) && (now < chipvpn_cookie_next_stale(cookie));
 }

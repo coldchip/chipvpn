@@ -64,7 +64,7 @@ bool chipvpn_noise_decrypt_and_mix(uint8_t *hash_key, const uint8_t *cipher_key,
 }
 
 void chipvpn_noise_kdf(uint8_t *t1, uint8_t *t2, uint8_t *t3, const uint8_t *chain_key, const uint8_t *data, size_t size) {
-	SECURE32 uint8_t tau0[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t tau0[BLAKE2S_HASH_SIZE];
 	uint8_t output[BLAKE2S_HASH_SIZE + 1];
 
 	chipvpn_blake2s_hmac(tau0, chain_key, BLAKE2S_HASH_SIZE, data, size);
@@ -91,12 +91,12 @@ void chipvpn_noise_kdf(uint8_t *t1, uint8_t *t2, uint8_t *t3, const uint8_t *cha
 
 /* the caller must add mac1 & mac2 with chipvpn_cookie_add_macs() before sending */
 int chipvpn_noise_produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer, chipvpn_packet_auth_t *packet) {
-	SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t ephemeral_public[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t ephemeral_private[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t dh[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t ephemeral_public[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t ephemeral_private[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t dh[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 	uint8_t timestamp[TAI64N_SIZE];
 
 	uint32_t inbound_id = chipvpn_device_generate_index(device);
@@ -158,13 +158,13 @@ int chipvpn_noise_produce_connect(chipvpn_device_t *device, chipvpn_peer_t *peer
 
 /* the caller must have run chipvpn_cookie_validate_packet() on the packet first */
 int chipvpn_noise_consume_connect(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_auth_t *packet, uint8_t *static_public_out) {
-	SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t static_public[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t ephemeral_public[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t ephemeral_private[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t dh[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t static_public[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t ephemeral_public[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t ephemeral_private[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t dh[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 	uint8_t timestamp[TAI64N_SIZE];
 
 	chipvpn_noise_init(chain_key, hash_key, device->static_public);
@@ -247,10 +247,10 @@ int chipvpn_noise_consume_connect(chipvpn_device_t *device, chipvpn_peer_t **pee
 
 /* the caller must add mac1 & mac2 with chipvpn_cookie_add_macs() before sending */
 int chipvpn_noise_produce_reply(chipvpn_device_t *device, chipvpn_peer_t *peer, chipvpn_packet_auth_reply_t *packet) {
-	SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t tau[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t tau[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 	uint8_t empty[1] = {0};
 
 	memcpy(chain_key, peer->handshake.chain_key, sizeof(chain_key));
@@ -289,11 +289,11 @@ int chipvpn_noise_produce_reply(chipvpn_device_t *device, chipvpn_peer_t *peer, 
 
 /* the caller must have run chipvpn_cookie_validate_packet() on the packet first */
 int chipvpn_noise_consume_reply(chipvpn_device_t *device, chipvpn_peer_t **peer_out, chipvpn_packet_auth_reply_t *packet) {
-	SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t dh[CURVE25519_KEY_SIZE];
-	SECURE32 uint8_t tau[BLAKE2S_HASH_SIZE];
-	SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t chain_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t hash_key[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t dh[CURVE25519_KEY_SIZE];
+	CHIPVPN_SECURE32 uint8_t tau[BLAKE2S_HASH_SIZE];
+	CHIPVPN_SECURE32 uint8_t key[CHACHA20_KEY_SIZE];
 	uint8_t empty[1] = {0};
 
 	chipvpn_peer_t *peer = chipvpn_device_lookup_peer_by_handshake(device, le32toh(packet->receiver_index));
@@ -356,12 +356,12 @@ uint64_t chipvpn_noise_session_expire_at(chipvpn_noise_session_t *session) {
 
 bool chipvpn_noise_session_fresh(chipvpn_noise_session_t *session) {
 	uint64_t now = chipvpn_get_tick();
-	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_stale(session));
+	return (now >= session->last_created) && (now < chipvpn_noise_session_next_stale(session));
 }
 
 bool chipvpn_noise_session_active(chipvpn_noise_session_t *session) {
 	uint64_t now = chipvpn_get_tick();
-	return GTEQ(now, session->last_created) && LT(now, chipvpn_noise_session_next_inactive(session));
+	return (now >= session->last_created) && (now < chipvpn_noise_session_next_inactive(session));
 }
 
 /* keyring functions */
