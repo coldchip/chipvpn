@@ -32,6 +32,12 @@ bool chipvpn_udp_init(chipvpn_udp_t *udp) {
 		udp->family = AF_INET;
 	}
 
+	/* select() cannot watch fds >= FD_SETSIZE */
+	if(fd >= FD_SETSIZE) {
+		close(fd);
+		return false;
+	}
+
 	if(!chipvpn_queue_init(&udp->tx_queue, 32)) {
 		close(fd);
 		return false;

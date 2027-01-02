@@ -314,13 +314,13 @@ uint64_t chipvpn_peer_service(chipvpn_peer_t *peer, chipvpn_device_t *device, ch
 		chipvpn_noise_keyring_prune(&peer->keyring);
 	}
 
-	/* whenever peer requires a rekey */
+	/* whenever peer requires a rekey, sent to its latest address as wireguard does */
 	if(chipvpn_peer_rekey_due(peer)) {
 		chipvpn_peer_send_auth(
 			peer,
 			device,
 			udp,
-			chipvpn_peer_has_endpoint(peer) ? &peer->config.endpoint : &peer->address
+			(peer->address.type != CHIPVPN_ADDRESS_NONE) ? &peer->address : &peer->config.endpoint
 		);
 	}
 

@@ -30,6 +30,12 @@ bool chipvpn_device_init(chipvpn_device_t *device) {
 		return false;
 	}
 
+	/* select() cannot watch fds >= FD_SETSIZE */
+	if(fd >= FD_SETSIZE) {
+		close(fd);
+		return false;
+	}
+
 	struct ifreq ifr = {0};
 	ifr.ifr_flags = IFF_TUN | IFF_NO_PI;
 

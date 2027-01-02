@@ -348,6 +348,9 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 					return;
 				}
 
+				/* a new endpoint replaces the address the peer roamed to, like wg set ... endpoint */
+				peer->address = peer->config.endpoint;
+
 				/* an endpoint makes the peer an initiator, its first handshake is due */
 				chipvpn_device_wake_peer(&vpn->device, peer);
 				continue;

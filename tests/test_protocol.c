@@ -8,6 +8,7 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <sys/select.h>
+#include <sys/resource.h>
 #include "test.h"
 #include "chipvpn.h"
 #include "config.h"
@@ -569,6 +570,30 @@ static void test_endpoint_roaming_and_tamper_protection(void) {
 	chipvpn_service(&server.vpn);
 	TEST_ASSERT(p_on_s->address.port == 42000);
 
+	/* the server roams too, away from the client's address: line */
+	chipvpn_address_t s_roamed = {0};
+	chipvpn_address_set_ip(&s_roamed, "127.0.0.1"); s_roamed.port = 52000;
+	len = build_ipv4_pkt(pkt, "10.8.0.1", "10.8.0.2", "server-roams");
+	chipvpn_queue_push(&server.vpn.device.rx_queue, pkt, len, NULL);
+	chipvpn_service(&server.vpn);
+	TEST_ASSERT(shuttle_udp(&server, &client, &s_roamed) == 1);
+	chipvpn_service(&client.vpn);
+	TEST_ASSERT(p_on_c->address.port == 52000);
+
+	/* the client's next initiation goes where the server is now, the configured address is dead */
+	p_on_c->keyring.curr.last_created -= CHIPVPN_REKEY_AFTER_TIME;
+	p_on_c->last_initiation           -= CHIPVPN_REKEY_TIMEOUT;
+	chipvpn_device_wake_peer(&client.vpn.device, p_on_c); /* the timers were set by hand */
+	chipvpn_service(&client.vpn);
+
+	chipvpn_address_t to = {0};
+	TEST_ASSERT(chipvpn_queue_pop(&client.vpn.udp.tx_queue, wire, sizeof(wire), &to) == sizeof(chipvpn_packet_auth_t));
+	TEST_ASSERT(wire[0] == CHIPVPN_PACKET_AUTH && to.port == 52000);
+
+	/* a new address: line replaces the roamed address, as wg set ... endpoint does */
+	chipvpn_config_command(&client.vpn, "address:127.0.0.1:51821\n");
+	TEST_ASSERT(p_on_c->address.port == 51821 && p_on_c->config.endpoint.port == 51821);
+
 	node_cleanup(&client);
 	node_cleanup(&server);
 }
@@ -898,6 +923,49 @@ static void test_real_udp_and_ipc_sockets(void) {
 	close(ctl);
 }
 
+/* select() cannot watch an fd >= FD_SETSIZE, a udp socket that gets one is refused rather than written past the fd_set */
+static void test_udp_refuses_fds_select_cannot_watch(void) {
+	struct rlimit saved, raised;
+	TEST_ASSERT(getrlimit(RLIMIT_NOFILE, &saved) == 0);
+
+	/* a socket only lands past FD_SETSIZE if the limit allows it */
+	raised          = saved;
+	raised.rlim_cur = FD_SETSIZE + 16;
+	if(saved.rlim_max < raised.rlim_cur || setrlimit(RLIMIT_NOFILE, &raised) != 0) {
+		return;
+	}
+
+	/* every fd below FD_SETSIZE is taken, as in a program that embeds chipvpn or a parent that leaks fds */
+	int    fds[FD_SETSIZE];
+	size_t taken = 0;
+	for(;;) {
+		int fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
+		if(fd < 0) {
+			break;
+		}
+
+		if(fd >= FD_SETSIZE) {
+			close(fd);
+			break;
+		}
+
+		fds[taken++] = fd;
+	}
+
+	chipvpn_udp_t udp = {0};
+	bool refused = !chipvpn_udp_init(&udp);
+
+	for(size_t i = 0; i < taken; i++) {
+		close(fds[i]);
+	}
+	TEST_ASSERT(setrlimit(RLIMIT_NOFILE, &saved) == 0);
+	TEST_ASSERT(refused);
+
+	/* with the fds free again the socket is accepted */
+	TEST_ASSERT(chipvpn_udp_init(&udp));
+	chipvpn_udp_cleanup(&udp);
+}
+
 int main(void) {
 	TEST_RUN(test_config_command_device_peer_and_remove);
 	TEST_RUN(test_end_to_end_tunnel_ipv4_and_ipv6);
@@ -910,6 +978,7 @@ int main(void) {
 	TEST_RUN(test_ipc_key_commands);
 	TEST_RUN(test_config_lines_take_effect_as_they_arrive);
 	TEST_RUN(test_real_udp_and_ipc_sockets);
+	TEST_RUN(test_udp_refuses_fds_select_cannot_watch);
 	TEST_SUMMARY("test_protocol");
 	return 0;
 }
