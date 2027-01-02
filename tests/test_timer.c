@@ -982,7 +982,7 @@ static void test_device_fires_every_timer_on_its_tick(void) {
 		model_actions_t expect[SIM_PEERS];
 		for(int i = 0; i < SIM_PEERS; i++) {
 			chipvpn_peer_t *peer = sim->peer[i];
-			TEST_ASSERT(CHIPVPN_LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
+			TEST_ASSERT(peer->node_timer.at <= chipvpn_peer_next_event(peer));
 			expect_model(&sim->model[i], peer);
 			expect[i] = model_service(&sim->model[i], mock_tick);
 		}
@@ -1019,8 +1019,8 @@ static void test_device_fires_every_timer_on_its_tick(void) {
 
 			chipvpn_peer_t *peer = sim->peer[i];
 			expect_model(&sim->model[i], peer);
-			TEST_ASSERT(CHIPVPN_GT(chipvpn_peer_next_event(peer), mock_tick));
-			TEST_ASSERT(CHIPVPN_GT(peer->node_timer.at, mock_tick) && CHIPVPN_LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
+			TEST_ASSERT(chipvpn_peer_next_event(peer) > mock_tick);
+			TEST_ASSERT((peer->node_timer.at > mock_tick) && (peer->node_timer.at <= chipvpn_peer_next_event(peer)));
 		}
 		TEST_ASSERT(confirmations == expected_confirmations);
 	}

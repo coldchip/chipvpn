@@ -230,5 +230,5 @@ uint64_t chipvpn_cookie_next_stale(chipvpn_cookie_t *cookie) {
 
 bool chipvpn_cookie_fresh(chipvpn_cookie_t *cookie) {
 	uint64_t now = chipvpn_get_tick();
-	return (now >= (cookie)->last_created) && (now < chipvpn_cookie_next_stale(cookie));
+	return (now >= cookie->last_created) && (now < chipvpn_cookie_next_stale(cookie));
 }

@@ -215,7 +215,7 @@ static void test_cookie_challenge_and_replay_guard(void) {
 	/* valid cookie reply succeeds once, then rejects replay */
 	TEST_ASSERT(chipvpn_cookie_consume(&fx.c_dev, &out, &cpkt) == CHIPVPN_COOKIE_OK);
 	TEST_ASSERT(!fx.p_on_c->cookie.has_mac1);
-	TEST_ASSERT(COOKIE_FRESH(&fx.p_on_c->cookie));
+	TEST_ASSERT(chipvpn_cookie_fresh(&fx.p_on_c->cookie));
 	TEST_ASSERT(chipvpn_cookie_consume(&fx.c_dev, &out, &cpkt) == CHIPVPN_COOKIE_ERR_MAC);
 
 	/* retry AUTH with cached cookie passes overloaded responder */
@@ -283,7 +283,7 @@ static void test_bidirectional_auth_reply_cookie_and_expiry(void) {
 	TEST_ASSERT(!chipvpn_cookie_check_mac2(&fx.c_dev, &reply, sizeof(reply), &fx.s_addr));
 	TEST_ASSERT(chipvpn_cookie_produce(&fx.c_dev, &cpkt, le32toh(reply.sender_index), reply.mac1, &fx.s_addr) == CHIPVPN_COOKIE_OK);
 	TEST_ASSERT(chipvpn_cookie_consume(&fx.s_dev, &out, &cpkt) == CHIPVPN_COOKIE_OK);
-	TEST_ASSERT(COOKIE_FRESH(&fx.p_on_s->cookie));
+	TEST_ASSERT(chipvpn_cookie_fresh(&fx.p_on_s->cookie));
 
 	/* next handshake carries responder mac2 and succeeds */
 	usleep(1500);
@@ -295,9 +295,9 @@ static void test_bidirectional_auth_reply_cookie_and_expiry(void) {
 	TEST_ASSERT(chipvpn_cookie_check_mac2(&fx.c_dev, &reply, sizeof(reply), &fx.s_addr));
 	TEST_ASSERT(chipvpn_noise_consume_reply(&fx.c_dev, &out, &reply) == CHIPVPN_NOISE_OK);
 
-	/* advance simulated clock past COOKIE_NEXT_STALE (115s) -> cookie expires */
+	/* advance simulated clock past chipvpn_cookie_next_stale() (115s) -> cookie expires */
 	mock_tick += CHIPVPN_COOKIE_MAX_AGE;
-	TEST_ASSERT(!COOKIE_FRESH(&fx.p_on_s->cookie));
+	TEST_ASSERT(!chipvpn_cookie_fresh(&fx.p_on_s->cookie));
 
 	/* advance past secret rotation (120s) on initiator -> old mac2 rejected */
 	usleep(1500);

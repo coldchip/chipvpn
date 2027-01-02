@@ -149,23 +149,23 @@ uint64_t chipvpn_get_realtime(void) {
 	return 0ULL;
 }
 
-static uint64_t cached_tick = 0ULL;
+static uint64_t chipvpn_cached_tick = 0ULL;
 
 uint64_t chipvpn_update_tick(void) {
 	uint64_t now = chipvpn_get_monotime();
-	if(now > cached_tick) {
-		cached_tick = now;
+	if(now > chipvpn_cached_tick) {
+		chipvpn_cached_tick = now;
 	}
 
-	return cached_tick;
+	return chipvpn_cached_tick;
 }
 
 uint64_t chipvpn_get_tick(void) {
-	if(cached_tick == 0ULL) {
-		cached_tick = chipvpn_get_monotime();
+	if(chipvpn_cached_tick == 0ULL) {
+		chipvpn_cached_tick = chipvpn_get_monotime();
 	}
 
-	return cached_tick;
+	return chipvpn_cached_tick;
 }
 
 int chipvpn_secure_memcmp(const void *a, const void *b, size_t size) {

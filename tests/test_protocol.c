@@ -110,7 +110,7 @@ static size_t shuttle_udp(userspace_node_t *sender, userspace_node_t *receiver, 
 /* config lines and packet handlers wake a peer whenever one of its events comes forward, so no timer is late */
 static void assert_timers_on_time(userspace_node_t *n) {
 	for(chipvpn_peer_t *peer = chipvpn_list_front(&n->vpn.device.peers); peer; peer = chipvpn_list_next(&peer->node)) {
-		TEST_ASSERT(CHIPVPN_LTEQ(peer->node_timer.at, chipvpn_peer_next_event(peer)));
+		TEST_ASSERT(peer->node_timer.at <= chipvpn_peer_next_event(peer));
 	}
 }
 
