@@ -53,7 +53,7 @@ enum {
 	CHIPVPN_DASHBOARD_ONLINE
 };
 
-struct chipvpn_device_t {
+typedef struct chipvpn_device_t {
 	int fd;
 	char dev[IF_NAMESIZE];
 	int mtu;
@@ -80,7 +80,7 @@ struct chipvpn_device_t {
 
 	char *postup;
 	char *postdown;
-};
+} chipvpn_device_t;
 
 bool                    chipvpn_device_init(chipvpn_device_t *device);
 

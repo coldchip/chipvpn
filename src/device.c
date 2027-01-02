@@ -644,6 +644,7 @@ void chipvpn_device_preselect(chipvpn_device_t *device, fd_set *rdset, fd_set *w
 	} else {
 		FD_CLR(device->fd, rdset);
 	}
+	
 	if(chipvpn_queue_pop_acquire(&device->tx_queue)) {
 		FD_SET(device->fd, wdset);
 	} else {

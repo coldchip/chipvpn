@@ -186,6 +186,7 @@ void chipvpn_udp_preselect(chipvpn_udp_t *udp, fd_set *rdset, fd_set *wdset, int
 	} else {
 		FD_CLR(udp->fd, rdset);
 	}
+	
 	if(chipvpn_queue_pop_acquire(&udp->tx_queue)) {
 		FD_SET(udp->fd, wdset);
 	} else {

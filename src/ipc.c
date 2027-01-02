@@ -239,6 +239,7 @@ void chipvpn_ipc_preselect(chipvpn_ipc_t *ipc, fd_set *rdset, fd_set *wdset, int
 		} else {
 			FD_CLR(ipc->fd, rdset);
 		}
+		
 		if(chipvpn_ipc_buf_used(&ipc->tx) > 0) {
 			FD_SET(ipc->fd, wdset);
 		} else {

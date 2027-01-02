@@ -44,7 +44,7 @@ enum {
 
 #define PEER_MAX_ALLOWEDIPS 32
 
-struct chipvpn_peer_t {
+typedef struct chipvpn_peer_t {
 	chipvpn_list_node_t      node;
 	chipvpn_trie_node_t     *node_allow;
 	chipvpn_hashtable_node_t node_pubkey;
@@ -101,7 +101,7 @@ struct chipvpn_peer_t {
 	uint64_t last_ack;
 	/* keepalive timeout state that dictates the next timeout action */
 	int ack_state;
-};
+} chipvpn_peer_t;
 
 chipvpn_peer_t         *chipvpn_peer_create(void);
 

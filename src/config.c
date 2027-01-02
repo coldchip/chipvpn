@@ -28,12 +28,12 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 
 		if(strcmp(key, "section") == 0) {
 			if(strcmp(value, "device") == 0) {
-				chipvpn_config_section = CHIPVPN_COMMAND_DEVICE_SECTION;
+				chipvpn_config_section = CHIPVPN_CONFIG_DEVICE_SECTION;
 				continue;
 			}
 
 			if(strcmp(value, "peer") == 0) {
-				chipvpn_config_section = CHIPVPN_COMMAND_PEER_SECTION;
+				chipvpn_config_section = CHIPVPN_CONFIG_PEER_SECTION;
 
 				chipvpn_peer_t *peer = chipvpn_device_add_peer(&vpn->device);
 				if(!peer) {
@@ -131,7 +131,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			continue;
 		}
 
-		if(chipvpn_config_section == CHIPVPN_COMMAND_DEVICE_SECTION) {
+		if(chipvpn_config_section == CHIPVPN_CONFIG_DEVICE_SECTION) {
 			if(strcmp(key, "name") == 0) {
 				char name[IF_NAMESIZE + 1];
 				if(sscanf(value, "%16[^\n]", name) != 1) {
@@ -316,7 +316,7 @@ void chipvpn_config_command(chipvpn_t *vpn, const char *command) {
 			continue;
 		}
 
-		if(chipvpn_config_section == CHIPVPN_COMMAND_PEER_SECTION) {
+		if(chipvpn_config_section == CHIPVPN_CONFIG_PEER_SECTION) {
 			/* the lines of a peer section configure the last peer */
 			chipvpn_peer_t *peer = chipvpn_list_back(&vpn->device.peers);
 			if(!peer) {
